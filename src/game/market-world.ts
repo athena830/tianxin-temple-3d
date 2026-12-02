@@ -56,7 +56,7 @@ const PALETTE = {
   stoolBlue: '#356bb3',
 }
 
-export type MarketVenueId = 'birth-chart-hall' | 'card-house' | 'moon-meditation' | 'chess-guide' | 'service-desk' | 'life-numerology'
+export type MarketVenueId = 'birth-chart-hall' | 'human-design-hall' | 'card-house' | 'moon-meditation' | 'chess-guide' | 'service-desk' | 'life-numerology'
 export type MarketPointId = 'return-temple' | MarketVenueId
 export type MarketPoint = { id: MarketPointId; title: string; subtitle: string; position: THREE.Vector3; radius: number }
 
@@ -117,7 +117,7 @@ export async function fetchTaichungWeather(): Promise<TaichungWeatherInfo> {
   }
 }
 
-type StallStyle = 'ziwei' | 'reiki' | 'tarot' | 'consultation' | 'info' | 'numerology'
+type StallStyle = 'ziwei' | 'human-design' | 'reiki' | 'tarot' | 'consultation' | 'info' | 'numerology'
 
 type StallSpec = {
   id: MarketVenueId
@@ -212,6 +212,30 @@ function makeNeonSignTexture(
       ctx.shadowBlur = 6
       ctx.fillStyle = '#ffbaf9'
       ctx.font = '700 28px "Segoe UI", sans-serif'
+      ctx.fillText(en, 256, 120)
+    } else if (style === 'human-design') {
+      // 深邃靛藍與青紫能量霓虹招牌
+      ctx.fillStyle = '#0e172c'
+      ctx.fillRect(0, 0, 512, 160)
+      ctx.strokeStyle = '#66d9ff'
+      ctx.lineWidth = 9
+      ctx.strokeRect(10, 10, 492, 140)
+      ctx.strokeStyle = '#c68cff'
+      ctx.lineWidth = 3
+      ctx.strokeRect(22, 22, 468, 116)
+
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.shadowColor = '#66d9ff'
+      ctx.shadowBlur = 8
+      ctx.fillStyle = '#e8faff'
+      ctx.font = '700 56px "Microsoft JhengHei", "Noto Sans TC", sans-serif'
+      ctx.fillText(zh, 256, 68)
+
+      ctx.shadowColor = '#c68cff'
+      ctx.shadowBlur = 6
+      ctx.fillStyle = '#e3ccff'
+      ctx.font = '700 26px "Segoe UI", sans-serif'
       ctx.fillText(en, 256, 120)
     } else if (style === 'reiki') {
       // 紫綠色柔和霓虹招牌
@@ -375,6 +399,21 @@ export class MarketWorld {
   readonly hotspotMeshes: THREE.Mesh[] = []
 
   private readonly stallSpecs: StallSpec[] = [
+    {
+      id: 'human-design-hall',
+      title: '人類圖 Human Design',
+      subtitle: '九大能量中心與天賦通道解析',
+      signZh: '人類圖',
+      signEn: 'Human Design',
+      x: -13.0,
+      z: -3.4,
+      interactX: -13.0,
+      interactZ: -1.1,
+      rotY: 0,
+      accentHex: '#66d9ff',
+      secondaryHex: '#c68cff',
+      style: 'human-design',
+    },
     {
       id: 'birth-chart-hall',
       title: '紫微斗數 Ziwei',
@@ -964,7 +1003,15 @@ export class MarketWorld {
 
     // 2. 後牆與側牆（下方紅磚砌牆 + 上方深色紋理木牆 + 室內暖黃窗光與實木層架）
     const backWallColor =
-      spec.style === 'reiki' ? '#1c2b36' : spec.style === 'tarot' ? '#241634' : spec.style === 'ziwei' ? '#2e1a26' : '#2f231e'
+      spec.style === 'reiki'
+        ? '#1c2b36'
+        : spec.style === 'tarot'
+          ? '#241634'
+          : spec.style === 'ziwei'
+            ? '#2e1a26'
+            : spec.style === 'human-design'
+              ? '#192238'
+              : '#2f231e'
     const wallMat = new THREE.MeshStandardMaterial({
       color: backWallColor,
       roughness: 0.78,
@@ -1209,6 +1256,66 @@ export class MarketWorld {
 
       // 攤前兩張紅色台式小板凳
       group.add(this.createStool(-0.85, 0.24, depth / 2 + 0.55, PALETTE.stoolRed))
+      group.add(this.createStool(0.85, 0.24, depth / 2 + 0.55, PALETTE.stoolRed))
+    } else if (spec.style === 'human-design') {
+      // 人類圖：雙盞靛藍星光燈籠 + 九大能量中心幾何立牌 + 紅黑雙柱（個性／設計）桌燈 + 攤前小板凳
+      for (const sx of [-width / 2 + 0.5, width / 2 - 0.5]) {
+        const lantern = this.createLantern('#66d9ff', 0.24, 0.36)
+        lantern.position.set(sx, height - 0.38, depth / 2 + 0.16)
+        group.add(lantern)
+        this.swayingLanterns.push({ group: lantern, phase: sx * 1.15 + 0.6, amp: 0.05 })
+      }
+      // 桌上九大能量中心菱形幾何立牌（置於櫃台左側，避免遮擋攤主正面表情）
+      const frameBase = new THREE.Mesh(
+        new THREE.BoxGeometry(0.42, 0.07, 0.22),
+        woodDarkMat,
+      )
+      frameBase.position.set(-0.82, 0.94, depth / 2 - 0.5)
+      group.add(frameBase)
+
+      const bodygraphDiamond = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.2, 0),
+        new THREE.MeshStandardMaterial({
+          color: '#7fe3ff',
+          emissive: '#66d9ff',
+          emissiveIntensity: 0.65,
+          roughness: 0.22,
+        }),
+      )
+      bodygraphDiamond.scale.set(0.92, 1.28, 0.26)
+      bodygraphDiamond.position.set(-0.82, 1.24, depth / 2 - 0.5)
+      group.add(bodygraphDiamond)
+
+      // 桌上雙色能量水晶（紅＝設計／紫＝個性，置於櫃台右側）
+      const designCrystal = new THREE.Mesh(
+        new THREE.ConeGeometry(0.1, 0.25, 6),
+        new THREE.MeshStandardMaterial({
+          color: '#ff7a7a',
+          emissive: '#e04858',
+          emissiveIntensity: 0.55,
+        }),
+      )
+      designCrystal.position.set(0.68, 1.03, depth / 2 - 0.52)
+      group.add(designCrystal)
+
+      const personalityCrystal = new THREE.Mesh(
+        new THREE.ConeGeometry(0.1, 0.25, 6),
+        new THREE.MeshStandardMaterial({
+          color: '#a892ff',
+          emissive: '#7d63ff',
+          emissiveIntensity: 0.55,
+        }),
+      )
+      personalityCrystal.position.set(0.98, 1.03, depth / 2 - 0.52)
+      group.add(personalityCrystal)
+
+      // 攤內柔光靛青點光源
+      const hdLight = new THREE.PointLight('#66d9ff', 0.72, 4.2, 2.0)
+      hdLight.position.set(0, height * 0.65, depth / 2 - 0.5)
+      group.add(hdLight)
+
+      // 攤前兩張台式小板凳
+      group.add(this.createStool(-0.85, 0.24, depth / 2 + 0.55, PALETTE.stoolBlue))
       group.add(this.createStool(0.85, 0.24, depth / 2 + 0.55, PALETTE.stoolRed))
     } else if (spec.style === 'reiki') {
       // 靈氣療癒：玻璃門面 + 紫綠色柔和室內光
@@ -1504,7 +1611,7 @@ export class MarketWorld {
   /** 電影級 PBR 台灣街頭細節：高壓變壓器電線桿、糾結垂弧電線、復古紅燈籠串、台式 125cc 機車、加重三角錐、分類垃圾桶與台啤飲料箱 */
   private buildStreetDetails(): void {
     const polePositions: [number, number][] = [
-      [-14.5, -1.6],
+      [-17.5, -1.6],
       [17.5, -1.6],
       [-14.5, 9.6],
       [17.5, 9.6],
@@ -1529,8 +1636,8 @@ export class MarketWorld {
 
     // 跨街復古紅燈籠串（懸掛於上方高處 y = 4.6m；已移除橫跨畫面的黑色電線）
     const lanternSpan = new THREE.QuadraticBezierCurve3(
-      new THREE.Vector3(-14.5, 5.4, -1.6),
-      new THREE.Vector3(1.5, 4.55, -1.6),
+      new THREE.Vector3(-17.5, 5.4, -1.6),
+      new THREE.Vector3(0, 4.55, -1.6),
       new THREE.Vector3(17.5, 5.4, -1.6),
     )
     for (let i = 1; i <= 9; i += 1) {
@@ -1543,7 +1650,7 @@ export class MarketWorld {
 
     // 路邊停放的經典台式 125cc 機車（PBR 金屬烤漆、反光鏡與排氣管，停放於路緣外側不擋行進動線）
     const scooterConfigs: { x: number; z: number; rotY: number; color: string }[] = [
-      { x: -12.6, z: -0.55, rotY: 0.38, color: '#9e1f32' },
+      { x: -16.4, z: -0.55, rotY: 0.38, color: '#9e1f32' },
       { x: -6.2, z: 7.0, rotY: -2.65, color: '#2b3d52' },
       { x: 15.6, z: 6.95, rotY: 2.55, color: '#1e5c68' },
     ]
@@ -1563,7 +1670,7 @@ export class MarketWorld {
 
     // 路邊加重橡膠底座反光三角錐（PBR Realistic Traffic Cones）
     const conePositions: [number, number][] = [
-      [-11.2, -0.75],
+      [-16.8, -0.75],
       [-5.2, -0.85],
       [5.2, -0.85],
       [16.8, -0.75],
@@ -1586,7 +1693,7 @@ export class MarketWorld {
     // 鋼製資源回收分類垃圾箱（雙桶配置於人行道街角）
     const binTargetHeight = PLAYER_TARGET_HEIGHT * 0.72
     for (const [bx, bz, rotY] of [
-      [-11.3, -1.75, 0.1],
+      [-16.2, -1.75, 0.1],
       [16.2, 8.35, Math.PI],
     ] as const) {
       const bin = createRealisticTrashBin()
@@ -1604,7 +1711,7 @@ export class MarketWorld {
     // 經典台灣啤酒／飲料紅色塑膠箱堆疊（點綴於攤位側邊）
     const crateTargetHeight = PLAYER_TARGET_HEIGHT * 0.62
     for (const [cx, cz, count] of [
-      [-10.4, -3.5, 3],
+      [-15.8, -3.4, 3],
       [15.8, -3.4, 2],
     ] as const) {
       const crates = createDrinkCratesStack(count)
@@ -1748,6 +1855,7 @@ export class MarketWorld {
       palette: this.currentPaletteId,
       targetHeight: PLAYER_TARGET_HEIGHT,
       groundY: 0,
+      useStarlightModel: true,
     })
 
     this.avatarVisualRoot.add(this.chibi.root)
@@ -1764,6 +1872,7 @@ export class MarketWorld {
   private buildMarketNpcs(): void {
     // 1. 各攤位專業駐店攤主
     const stallKeepers: { id: string; name: string; palette: string; x: number; z: number; yaw: number }[] = [
+      { id: 'keeper-human-design', name: '人類圖引路人', palette: 'indigo', x: -13.0, z: -3.7, yaw: 0 },
       { id: 'keeper-ziwei', name: '紫微長老', palette: 'scholar', x: -7.8, z: -3.7, yaw: 0 },
       { id: 'keeper-reiki', name: '靈氣導師', palette: 'teal', x: -2.6, z: -3.7, yaw: 0 },
       { id: 'keeper-tarot', name: '塔羅仙子', palette: 'lavender', x: 2.6, z: -3.7, yaw: 0 },

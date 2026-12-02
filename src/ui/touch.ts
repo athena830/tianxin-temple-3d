@@ -74,5 +74,8 @@ export class TouchControls {
     }
     if (this.knob?.style) this.knob.style.transform = `translate(${dx}px, ${dy}px)`
     this.input.setTouchMove(dx / this.radius, -dy / this.radius)
+    if (len > 4 && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('touch:joystick-active'))
+    }
   }
 }

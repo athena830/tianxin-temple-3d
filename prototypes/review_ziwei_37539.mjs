@@ -1,0 +1,62 @@
+import { chromium } from 'playwright'
+import { mkdir, writeFile } from 'node:fs/promises'
+const out='prototypes/ziwei-review-37539'
+await mkdir(out,{recursive:true})
+const browser=await chromium.launch({channel:'msedge',headless:true})
+const report={}
+try {
+  for(const [name,width,height] of [['desktop',1440,900],['mobile',390,844],['narrow',360,780]]){
+    const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1})
+    const errors=[], requests=[]
+    page.on('pageerror',e=>errors.push(e.message))
+    page.on('request',r=>{if(['document','fetch','xhr'].includes(r.resourceType())) requests.push({method:r.method(),url:r.url()})})
+    await page.goto('http://127.0.0.1:5240/?owner=1',{waitUntil:'domcontentloaded',timeout:90000})
+    await page.locator('[data-act=begin]').click({timeout:90000})
+    await page.locator('[data-act=enter]').click()
+    await page.waitForFunction(()=>!!window.__game?.ui,null,{timeout:90000})
+    await page.locator('[data-act=market-enter]').click()
+    await page.waitForFunction(()=>document.body.dataset.world==='market',null,{timeout:90000})
+    await page.locator('.world-transition').waitFor({state:'hidden',timeout:30000})
+    await page.evaluate(()=>window.__game.ui.openMarketPanel('birth-chart-hall'))
+    await page.locator('.ziwei-form').waitFor({state:'visible',timeout:30000})
+    await page.screenshot({path:`${out}/${name}-input.png`})
+    const fullscreen=await page.evaluate(()=>({version:document.querySelector('#app-version')?.textContent?.trim(),background:getComputedStyle(document.querySelector('.market-panel-wrap')).backgroundImage,hud:getComputedStyle(document.querySelector('.market-ro-hud')).display,docOverflow:document.documentElement.scrollWidth>innerWidth,fields:[...document.querySelectorAll('.ziwei-form input,.ziwei-form select')].map(x=>({name:x.name,value:x.value,type:x.type}))}))
+    await page.locator('.ziwei-form input[name=city]').fill('')
+    await page.locator('.ziwei-form button[type=submit]').click()
+    await page.locator('.ziwei-error').waitFor({state:'visible'})
+    const invalid=await page.locator('.ziwei-error').innerText()
+    await page.locator('.ziwei-form input[name=alias]').fill('測試代號')
+    await page.locator('.ziwei-form input[name=date]').fill('2000-08-16')
+    await page.locator('.ziwei-form select[name=gender]').selectOption('female')
+    await page.locator('.ziwei-form input[name=time]').fill('04:30')
+    await page.locator('.ziwei-form input[name=country]').fill('台灣')
+    await page.locator('.ziwei-form input[name=city]').fill('台北市')
+    const requestStart=requests.length
+    await page.locator('.ziwei-form button[type=submit]').click()
+    await page.locator('.ziwei-result').waitFor({state:'visible',timeout:30000})
+    const chart=await page.evaluate(()=>({summary:document.querySelector('.ziwei-summary-sub')?.textContent?.trim(),metadata:[...document.querySelectorAll('.ziwei-meta-item')].map(e=>e.innerText),palaces:[...document.querySelectorAll('.ziwei-palace')].map(e=>({text:e.innerText,life:e.classList.contains('life')})),transformations:document.querySelector('.ziwei-transformations')?.innerText,formula:document.querySelector('.ziwei-reflection')?.innerText,date:document.querySelector('.ziwei-form input[name=date]')?.value,region:document.querySelector('.ziwei-grid')?.getBoundingClientRect().toJSON(),layout:getComputedStyle(document.querySelector('.ziwei-grid')).gridTemplateColumns}))
+    await page.locator('.ziwei-grid').scrollIntoViewIfNeeded()
+    await page.screenshot({path:`${out}/${name}-chart.png`,timeout:30000})
+    const afterSubmitRequests=requests.slice(requestStart)
+    const widthIssue=await page.evaluate(()=>({document:document.documentElement.scrollWidth,viewport:innerWidth,gridScroll:document.querySelector('.ziwei-grid').scrollWidth,gridClient:document.querySelector('.ziwei-grid').clientWidth}))
+    await page.locator('[data-act=ziwei-save]').click()
+    const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('tianxin.ziwei.local.v1')||'[]').length)
+    await page.locator('[data-act=ziwei-clear]').click()
+    const cleared=await page.evaluate(()=>localStorage.getItem('tianxin.ziwei.local.v1'))
+    await page.locator('.ziwei-form input[name=timeUnknown]').check()
+    await page.locator('.ziwei-form button[type=submit]').click()
+    await page.locator('.ziwei-warning').waitFor({state:'visible'})
+    const uncertain=await page.locator('.ziwei-warning').innerText()
+    await page.locator('[data-act=market-birth-tab][data-tab=human-design]').click()
+    await page.locator('.hd-form').waitFor({state:'visible'})
+    const hdVisible=await page.locator('.hd-form').isVisible()
+    await page.locator('.ziwei-hall-close-btn').click()
+    const closed=await page.locator('.market-panel-wrap').isHidden()
+    const world=await page.evaluate(()=>({world:document.body.dataset.world,mode:window.__game.sceneManager.current.mode}))
+    report[name]={fullscreen,invalid,chart,widthIssue,saved,cleared,uncertain,hdVisible,closed,world,afterSubmitRequests,errors}
+    await page.close()
+    console.log(`${name} done`)
+  }
+  await writeFile(`${out}/report.json`,JSON.stringify(report,null,2),'utf8')
+  console.log(JSON.stringify(report,null,2))
+} finally {await browser.close()}

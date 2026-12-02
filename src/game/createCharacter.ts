@@ -15,21 +15,18 @@ export interface CharacterCreationOptions {
   /** 是否開啟陰影投射與接收（預設 true） */
   castShadow?: boolean
   receiveShadow?: boolean
+  /** 是否啟用「星星斗篷使者（拜拜可愛人偶）」程式化 3D 造型（預設 false） */
+  useStarlightModel?: boolean
 }
 
-/**
- * 【共用角色建立模組】
- * 統一玉皇宮主場景與靈光市集的人物生成邏輯：
- * - 正統 2 頭身黃金萌系比例、大頭短萌身體、圓潤手捏黏土手辦質感
- * - 精緻萌系手繪五官：水滴大眼、靈動高光閃爍白點、蜜桃粉嫩腮紅、治癒微笑小嘴、手作髮包金簪
- * - 全面採用消光溫潤 MeshLambertMaterial 啞光黏土材質，無刺眼金屬光
- * - 自動依據 PLAYER_TARGET_HEIGHT 進行高度等比例縮放與地面 y = 0 貼齊
- * - 內建自訂 3D 模型 (.glb / .gltf) 一鍵切換與載入接口
- */
 export function createCharacter(options: CharacterCreationOptions = {}): Chibi {
   const chibi = new Chibi()
   const palette = options.palette ?? 'jade'
   chibi.setPalette(palette)
+
+  if (options.useStarlightModel) {
+    chibi.enableStarCloakMessenger()
+  }
 
   const targetHeight = options.targetHeight ?? PLAYER_TARGET_HEIGHT
   const groundY = options.groundY ?? 0

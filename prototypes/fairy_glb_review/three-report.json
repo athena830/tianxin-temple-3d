@@ -1,0 +1,33 @@
+{
+  "errors": [],
+  "model": {
+    "loadMs": 308.5,
+    "meshes": 1,
+    "triangles": 4866
+  },
+  "baseline": {
+    "frames": 453,
+    "avgMs": 17.663796909498853,
+    "p95Ms": 22.69999999552965,
+    "maxMs": 38.899999998509884,
+    "drawCalls": 734,
+    "triangles": 91810
+  },
+  "modelVisible": {
+    "frames": 434,
+    "avgMs": 18.466820276501128,
+    "p95Ms": 25.899999998509884,
+    "maxMs": 32,
+    "drawCalls": 733,
+    "triangles": 101536
+  },
+  "environment": {
+    "dpr": 2,
+    "viewport": [
+      390,
+      844
+    ],
+    "renderer": "WebGL2",
+    "quality": "medium"
+  }
+}

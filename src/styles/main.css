@@ -379,7 +379,28 @@ h3 {
   pointer-events: none;
 }
 
+.hud-header-bar {
+  display: contents;
+}
+
+.hud-menu-toggle {
+  display: none !important;
+}
+
+.hud-menu-version {
+  display: none !important;
+}
+
+.chip.temple-entry {
+  display: inline-flex;
+}
+
+.chip.temple-entry[hidden] {
+  display: none !important;
+}
+
 .market-ro-hud {
+  display: none !important;
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -1299,143 +1320,508 @@ button[data-act="music"].is-muted,
 }
 
 /* ========================================================
-   Numerology (生命靈數) UI
+   Numerology (生命靈數館) — 滿版全螢幕神祕星空體驗
    ======================================================== */
-.num-calc-form {
-  background: #ffffff;
-  border: 1.5px solid #c8d8e8;
-  border-radius: 8px;
-  padding: 14px 16px;
-  margin: 12px 0 16px;
-  box-shadow: 0 2px 6px rgba(20, 40, 60, 0.05);
+body.is-numerology-open {
+  overflow: hidden !important;
 }
 
-.num-form-row {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+body.is-numerology-open .market-ro-hud,
+body.is-numerology-open .app-version-badge,
+body.is-numerology-open .hud-top {
+  display: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
 }
 
-@media (min-width: 480px) {
-  .num-form-row {
-    flex-direction: row;
-    align-items: flex-end;
-  }
-  .num-form-row .num-form-label {
-    flex: 1;
-  }
+.market-panel-wrap.is-numerology-active {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  z-index: 10005 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  -webkit-overflow-scrolling: touch;
+  background:
+    radial-gradient(1px 1px at 35px 45px, rgba(255, 255, 255, 0.8), transparent),
+    radial-gradient(1.5px 1.5px at 130px 85px, #fffae8, transparent),
+    radial-gradient(1px 1px at 240px 35px, rgba(255, 255, 255, 0.8), transparent),
+    radial-gradient(1px 1px at 340px 95px, #fffae8, transparent),
+    radial-gradient(1.5px 1.5px at 440px 55px, rgba(255, 255, 255, 0.8), transparent),
+    radial-gradient(1px 1px at 520px 115px, #fffae8, transparent),
+    radial-gradient(1px 1px at 75px 250px, rgba(255, 255, 255, 0.8), transparent),
+    radial-gradient(1.5px 1.5px at 190px 300px, #fffae8, transparent),
+    radial-gradient(1px 1px at 390px 270px, rgba(255, 255, 255, 0.8), transparent),
+    radial-gradient(1px 1px at 490px 330px, #fffae8, transparent),
+    radial-gradient(circle at 50% 12%, rgba(110, 48, 165, 0.45) 0%, transparent 65%),
+    radial-gradient(circle at 10% 88%, rgba(45, 55, 130, 0.35) 0%, transparent 55%),
+    radial-gradient(circle at 90% 88%, rgba(90, 35, 135, 0.35) 0%, transparent 55%),
+    linear-gradient(180deg, #150c2c 0%, #1a0f36 45%, #120824 100%) !important;
+  padding: clamp(16px, 3vh, 36px) 16px !important;
+  box-sizing: border-box !important;
 }
 
-.num-form-label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 700;
-  color: #24415c;
+.market-panel.is-numerology-venue {
+  position: relative !important;
+  width: 100% !important;
+  max-width: 620px !important;
+  margin: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+  border-radius: 24px !important;
+  border: 1.5px solid rgba(225, 185, 120, 0.65) !important;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(120, 55, 180, 0.25) 0%, transparent 60%),
+    linear-gradient(180deg, rgba(26, 15, 50, 0.95) 0%, rgba(20, 11, 40, 0.96) 100%) !important;
+  box-shadow:
+    0 0 45px rgba(95, 45, 150, 0.45),
+    0 25px 65px rgba(4, 1, 14, 0.85),
+    inset 0 0 24px rgba(180, 130, 240, 0.15) !important;
+  color: #eedfcc !important;
 }
 
-.num-date-input {
-  padding: 8px 12px;
-  border: 1.5px solid #bed0e2;
-  border-radius: 6px;
-  font-size: 14px;
-  font-family: inherit;
-  color: #1a334d;
-  background: #fbfdff;
-  outline: none;
-  transition: border-color 0.2s;
+.market-panel.is-numerology-venue::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1px solid rgba(225, 185, 120, 0.3);
+  border-radius: 18px;
+  pointer-events: none;
+  z-index: 1;
 }
 
-.num-date-input:focus {
-  border-color: #00bcd4;
+.market-panel.is-numerology-venue .ro-dialog-bar {
+  background: transparent;
+  border-bottom: none;
+  padding: 14px 18px 0;
+  justify-content: flex-end;
 }
 
-.num-submit-btn {
-  white-space: nowrap;
+.market-panel.is-numerology-venue .ro-dialog-bar [data-market-dialog-title] {
+  display: none;
 }
 
-.num-error {
-  padding: 8px 12px;
-  background: #fff2f2;
-  border: 1px solid #ffcdd2;
-  border-radius: 6px;
-  color: #c62828;
-  font-size: 13px;
-  margin: 10px 0;
-}
-
-.num-result-box {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.num-hero-card {
-  position: relative;
-  background: linear-gradient(135deg, #f7fcff 0%, #fffbf2 100%);
-  border: 2px solid #00bcd4;
-  border-radius: 10px;
-  padding: 16px 18px;
-  box-shadow: 0 4px 12px rgba(0, 188, 212, 0.12);
-}
-
-.num-hero-top {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.num-badge-circle {
-  width: 54px;
-  height: 54px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #00e5ff 0%, #ffd54f 100%);
-  color: #0b2233;
+.market-panel.is-numerology-venue .panel-x {
+  background: transparent;
+  border: none;
+  color: #dfba7c;
+  font-size: 28px;
+  font-weight: 300;
+  line-height: 1;
+  width: 36px;
+  height: 36px;
   display: grid;
   place-items: center;
-  font-size: 28px;
-  font-weight: 900;
-  box-shadow: 0 2px 8px rgba(0, 229, 255, 0.4);
-  flex-shrink: 0;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-shadow: 0 0 8px rgba(225, 185, 120, 0.4);
+  z-index: 10;
 }
 
-.num-hero-titles {
-  flex: 1;
+.market-panel.is-numerology-venue .panel-x:hover {
+  background: transparent;
+  color: #ffffff;
+  transform: scale(1.15);
+  text-shadow: 0 0 12px rgba(255, 255, 255, 0.8);
 }
 
-.num-archetype {
-  display: inline-block;
-  font-size: 11px;
-  font-weight: 700;
-  color: #00838f;
-  background: rgba(0, 229, 255, 0.14);
-  padding: 2px 8px;
-  border-radius: 12px;
+.market-panel.is-numerology-venue .ro-dialog-body {
+  padding: 4px 24px 32px;
+}
+
+/* 核心容器 */
+.num-mystic-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  width: 100%;
+}
+
+/* 頂部 Cartouche 標題 */
+.num-header-cartouche {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: -6px;
   margin-bottom: 2px;
+  z-index: 2;
 }
 
-.num-hero-title {
-  margin: 2px 0 4px;
-  font-size: 18px;
-  font-weight: 800;
-  color: #14324a;
+.num-header-star {
+  color: #dfba7c;
+  font-size: 13px;
+  opacity: 0.85;
+  filter: drop-shadow(0 0 6px rgba(225, 185, 120, 0.5));
+  user-select: none;
 }
 
-.num-formula-tag {
-  font-size: 11px;
-  color: #617b94;
+.num-header-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 22px;
+  border: 1.2px solid rgba(225, 185, 120, 0.65);
+  border-radius: 20px;
+  background: rgba(30, 16, 52, 0.85);
+  color: #f7e2af;
+  font-weight: 700;
+  letter-spacing: 2px;
+  font-size: 15.5px;
+  box-shadow: 0 0 14px rgba(225, 185, 120, 0.2);
+  user-select: none;
+}
+
+/* 圓形星盤 (Cosmic Dial) */
+.num-cosmic-dial-wrap {
+  position: relative;
+  width: 184px;
+  height: 184px;
+  display: grid;
+  place-items: center;
+  margin: 4px 0 6px;
+  z-index: 2;
+}
+
+.num-dial-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: numDialGlow 5.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes numDialGlow {
+
+  0%,
+  100% {
+    filter: drop-shadow(0 0 6px rgba(245, 215, 145, 0.35));
+    opacity: 0.95;
+  }
+
+  50% {
+    filter: drop-shadow(0 0 14px rgba(245, 215, 145, 0.65));
+    opacity: 1;
+  }
+}
+
+.num-dial-core {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+.num-dial-number {
+  font-family: var(--serif);
+  font-size: 72px;
+  font-weight: 900;
+  background: linear-gradient(180deg, #fff7dc 0%, #ffd470 45%, #e29f2a 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 14px rgba(247, 226, 169, 0.55)) drop-shadow(0 0 30px rgba(220, 160, 50, 0.3));
+  line-height: 1;
+  user-select: none;
+}
+
+/* 核心特質標籤 */
+.num-traits-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 20px;
+  border: 1px solid rgba(225, 185, 120, 0.55);
+  border-radius: 18px;
+  background: rgba(38, 18, 62, 0.7);
+  color: #f3d99f;
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: 2px;
+  box-shadow: 0 2px 10px rgba(10, 5, 20, 0.4);
+  z-index: 2;
+}
+
+/* 結果導言解說 */
+.num-cosmic-lead {
+  color: #f3e8dc;
+  font-size: 14px;
+  line-height: 1.75;
+  text-align: center;
+  max-width: 480px;
+  margin: 4px 0 8px;
+  font-weight: 400;
+  z-index: 2;
+}
+
+.num-cosmic-lead strong {
+  color: #ffe699;
+  font-weight: 700;
+}
+
+/* 九宮格能量矩陣 (3x3 Nine-Grid) */
+.num-matrix-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 10px;
+  width: 100%;
+  z-index: 2;
+}
+
+.num-matrix-flanked {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: 100%;
+}
+
+.num-flank-deco {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #dfba7c;
+  opacity: 0.85;
+  filter: drop-shadow(0 0 6px rgba(225, 185, 120, 0.5));
+  user-select: none;
+}
+
+.num-flank-deco .deco-line {
+  display: inline-block;
+  width: 22px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(225, 185, 120, 0.7));
+}
+
+.num-flank-deco.right .deco-line {
+  background: linear-gradient(90deg, rgba(225, 185, 120, 0.7), transparent);
+}
+
+.num-flank-deco .deco-star {
+  font-size: 15px;
+}
+
+.num-matrix-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: min(220px, 70vw);
+  aspect-ratio: 1 / 0.95;
+  border: 1.5px solid rgba(225, 185, 120, 0.65);
+  border-radius: 8px;
+  background: rgba(22, 11, 40, 0.7);
+  box-shadow:
+    0 0 16px rgba(120, 60, 180, 0.25),
+    inset 0 0 14px rgba(10, 5, 20, 0.6);
+  overflow: hidden;
+}
+
+.num-matrix-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  border-right: 1px solid rgba(225, 185, 120, 0.35);
+  border-bottom: 1px solid rgba(225, 185, 120, 0.35);
+  transition: background-color 0.2s;
+  padding: 4px;
+}
+
+.num-matrix-cell:nth-child(3n) {
+  border-right: none;
+}
+
+.num-matrix-cell:nth-child(n+7) {
+  border-bottom: none;
+}
+
+.num-matrix-cell.is-active {
+  background: rgba(245, 215, 145, 0.08);
+}
+
+.num-matrix-cell.is-lifepath {
+  background: rgba(255, 183, 77, 0.16);
+}
+
+.cell-digit-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 26px;
+}
+
+.num-matrix-cell .cell-digit {
+  font-size: 24px;
+  font-weight: 700;
+  color: #fce8bd;
+  font-family: var(--serif);
+  text-shadow: 0 0 12px rgba(247, 226, 169, 0.6);
+  line-height: 1;
+}
+
+.num-matrix-cell .cell-empty-dash {
+  display: none;
+}
+
+.num-matrix-cell .cell-dots {
+  font-size: 8px;
+  letter-spacing: 1px;
+  color: #f3d489;
+  line-height: 1;
+  margin-top: 2px;
+}
+
+.num-matrix-cell .cell-badge-life {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  font-size: 9px;
+  color: #ffb74d;
+  filter: drop-shadow(0 0 4px rgba(255, 183, 77, 0.8));
+  line-height: 1;
+}
+
+.num-formula-sub {
+  color: rgba(225, 205, 245, 0.75);
+  font-size: 12px;
   font-family: monospace;
+  letter-spacing: 0.5px;
+  text-align: center;
+  margin-top: 4px;
+}
+
+/* 操作按鈕組 */
+.num-cosmic-actions {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  width: 100%;
+  max-width: 440px;
+  margin: 6px 0;
+  z-index: 2;
+}
+
+.num-btn-recalc {
+  flex: 1;
+  min-height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 26px;
+  border: none;
+  background: linear-gradient(180deg, #ffe599 0%, #e9b959 45%, #c98c25 100%);
+  color: #2b1704 !important;
+  font-weight: 700;
+  font-size: 15.5px;
+  letter-spacing: 1px;
+  box-shadow:
+    0 4px 16px rgba(229, 169, 59, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.num-btn-recalc:hover {
+  box-shadow: 0 6px 22px rgba(229, 169, 59, 0.65);
+  transform: translateY(-1px);
+}
+
+.num-btn-return {
+  flex: 1;
+  min-height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 26px;
+  border: 1.2px solid rgba(225, 185, 120, 0.55);
+  background: rgba(36, 18, 56, 0.85);
+  color: #fdf0d5 !important;
+  font-weight: 600;
+  font-size: 15.5px;
+  letter-spacing: 1px;
+  box-shadow: 0 2px 10px rgba(10, 5, 20, 0.4);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.num-btn-return:hover {
+  background: rgba(54, 26, 84, 0.95);
+  color: #ffffff !important;
+  border-color: rgba(245, 215, 145, 0.85);
+  transform: translateY(-1px);
+}
+
+.num-btn-secondary {
+  border-radius: 26px;
+  border: 1px solid rgba(225, 185, 120, 0.5);
+  background: rgba(45, 25, 70, 0.75);
+  color: #fdf2da !important;
+  font-size: 14px;
+  min-height: 44px;
+  padding: 0 16px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.num-btn-secondary:hover {
+  background: rgba(60, 32, 95, 0.9);
+  color: #ffffff !important;
+}
+
+/* 詳細特質與仙姑私語區塊 */
+.num-details-section {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 14px;
+  border-top: 1px solid rgba(225, 185, 120, 0.25);
+  padding-top: 16px;
+  text-align: left;
+}
+
+.num-detail-card {
+  background: rgba(25, 12, 45, 0.75);
+  border: 1px solid rgba(225, 185, 120, 0.35);
+  border-radius: 12px;
+  padding: 14px 16px;
+  box-shadow: 0 4px 15px rgba(8, 3, 20, 0.3);
+}
+
+.num-card-title {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #ffe8aa;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .num-talent-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 10px 0 8px;
-  font-size: 12px;
-  color: #31506b;
-  font-weight: 700;
+  margin: 4px 0 8px;
+  font-size: 13px;
+  color: #f7e8da;
+  font-weight: 600;
 }
 
 .num-talent-badges {
@@ -1444,175 +1830,398 @@ button[data-act="music"].is-muted,
   flex-wrap: wrap;
 }
 
-.talent-pill {
-  background: #fff8e1;
-  border: 1px solid #ffe082;
-  color: #f57f17;
-  font-size: 11px;
+.num-talent-badges .talent-pill {
+  background: rgba(245, 215, 145, 0.2);
+  border: 1px solid rgba(245, 215, 145, 0.65);
+  color: #fff2cc;
+  font-size: 12px;
   font-weight: 700;
-  padding: 2px 8px;
+  padding: 2px 10px;
   border-radius: 10px;
-}
-
-.num-keywords-wrap {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
-}
-
-.num-keyword-tag {
-  font-size: 11px;
-  font-weight: 600;
-  color: #00838f;
-  background: #e0f7fa;
-  padding: 2px 7px;
-  border-radius: 4px;
-}
-
-.num-section {
-  background: #ffffff;
-  border: 1.5px solid #d2e0ee;
-  border-radius: 8px;
-  padding: 12px 14px;
-}
-
-.num-section-title {
-  margin: 0 0 4px;
-  font-size: 14px;
-  font-weight: 700;
-  color: #1d3e5e;
-}
-
-.num-section-desc {
-  margin: 0 0 10px;
-  font-size: 12px;
-  color: #607991;
-}
-
-/* 3x3 九宮格能量排列 */
-.num-grid-matrix {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-
-.num-grid-cell {
-  background: #f8fafc;
-  border: 1.5px solid #d8e4f0;
-  border-radius: 6px;
-  padding: 8px;
-  text-align: center;
-  transition: all 0.2s;
-}
-
-.num-grid-cell.active {
-  background: #e6f9fc;
-  border-color: #4dd0e1;
-  box-shadow: 0 2px 6px rgba(0, 188, 212, 0.15);
-}
-
-.num-grid-cell.is-lifepath {
-  border-color: #ffb74d;
-  background: #fff8e1;
-}
-
-.cell-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 2px;
-}
-
-.cell-num {
-  font-size: 16px;
-  font-weight: 800;
-  color: #133857;
-}
-
-.cell-badge {
-  font-size: 9px;
-  font-weight: 700;
-  padding: 1px 4px;
-  border-radius: 3px;
-}
-
-.cell-badge.life {
-  background: #ff9800;
-  color: #fff;
-}
-
-.cell-badge.talent {
-  background: #00bcd4;
-  color: #fff;
-}
-
-.cell-dots {
-  font-size: 12px;
-  letter-spacing: 2px;
-  color: #00acc1;
-  min-height: 16px;
-}
-
-.num-grid-cell.empty .cell-dots {
-  color: #c4d3e0;
-}
-
-.cell-count {
-  font-size: 11px;
-  font-weight: 700;
-  color: #2b4f73;
-}
-
-.cell-meta {
-  font-size: 10px;
-  color: #68839d;
-  margin-top: 2px;
 }
 
 .num-strengths-list {
   list-style: none;
   padding: 0;
-  margin: 0 0 10px;
+  margin: 8px 0;
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  font-size: 12px;
-  color: #2c4a67;
-  line-height: 1.5;
+  gap: 6px;
+  font-size: 13.5px;
+  color: #fff5ee;
+  line-height: 1.65;
 }
 
 .num-career-callout {
-  font-size: 12px;
-  color: #3b5a77;
-  background: #f4f8fc;
-  padding: 8px 10px;
-  border-radius: 6px;
-  border-left: 3px solid #00bcd4;
-}
-
-.num-healing-card {
-  background: linear-gradient(135deg, #fff7fb 0%, #f7fcff 100%);
-  border: 1.5px solid #f8bbd0;
-  border-radius: 8px;
-  padding: 12px 14px;
-}
-
-.num-healing-header {
   font-size: 13px;
-  font-weight: 700;
-  color: #c2185b;
-  margin-bottom: 6px;
+  color: #fff6ed;
+  background: rgba(54, 26, 84, 0.7);
+  padding: 10px 14px;
+  border-radius: 8px;
+  border-left: 3.5px solid #f3c25b;
+  margin-top: 8px;
+  line-height: 1.65;
+}
+
+.num-detail-card.healing {
+  background: linear-gradient(135deg, rgba(48, 18, 62, 0.75) 0%, rgba(32, 14, 52, 0.75) 100%);
+  border-color: rgba(240, 160, 200, 0.4);
+}
+
+.num-detail-card.healing .num-card-title {
+  color: #ffccd5;
 }
 
 .num-healing-text {
   margin: 0;
-  font-size: 12px;
-  line-height: 1.7;
-  color: #4a2838;
+  font-size: 13.5px;
+  line-height: 1.75;
+  color: #fff2f6;
 }
 
+.num-consult-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+.num-btn-consult {
+  width: 100%;
+  max-width: 320px;
+  min-height: 42px;
+  border-radius: 22px;
+  border: 1px solid rgba(240, 190, 120, 0.55);
+  background: linear-gradient(135deg, rgba(85, 35, 125, 0.75) 0%, rgba(52, 20, 82, 0.75) 100%);
+  color: #fff4d0 !important;
+  font-weight: 600;
+  font-size: 14.5px;
+  cursor: pointer;
+  transition: all 0.2s;
+  box-shadow: 0 2px 10px rgba(10, 5, 20, 0.4);
+}
+
+.num-btn-consult:hover {
+  background: linear-gradient(135deg, rgba(105, 45, 155, 0.9) 0%, rgba(72, 25, 112, 0.9) 100%);
+  color: #ffffff !important;
+  transform: translateY(-1px);
+}
+
+/* 輸入畫面樣式 */
+.num-input-view {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.num-mystic-form {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 6px 0;
+  background: transparent;
+  border: none;
+  padding: 0;
+  box-shadow: none;
+}
+
+.num-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+
+.num-form-label {
+  font-size: 14px;
+  color: #f5deb3;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+
+.num-date-input {
+  background: rgba(18, 8, 32, 0.95);
+  border: 1.2px solid rgba(225, 185, 120, 0.65);
+  color: #fff6df;
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 15px;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.4);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.num-date-input:focus {
+  outline: none;
+  border-color: #ffd470;
+  box-shadow: 0 0 12px rgba(255, 212, 112, 0.45);
+}
+
+.num-error {
+  background: rgba(120, 20, 40, 0.85);
+  border: 1px solid #ff6b81;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: #ffffff;
+  font-size: 13.5px;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.num-bottom-return {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  max-width: 440px;
+  margin-top: 4px;
+}
+
+/* 降低動態支援 */
+@media (prefers-reduced-motion: reduce) {
+  .num-dial-svg {
+    animation: none !important;
+  }
+
+  .num-btn-recalc,
+  .num-btn-return,
+  .num-btn-consult,
+  .num-btn-secondary {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+/* 手機版自適應 (Mobile <= 480px) */
+@media (max-width: 480px) {
+  .market-panel-wrap.is-numerology-active {
+    padding: 12px 8px !important;
+  }
+
+  .market-panel.is-numerology-venue {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-radius: 18px !important;
+    margin: 0 !important;
+  }
+
+  .market-panel.is-numerology-venue .ro-dialog-body {
+    padding: 0 12px 20px !important;
+  }
+
+  .num-cosmic-dial-wrap {
+    width: 160px;
+    height: 160px;
+  }
+
+  .num-dial-number {
+    font-size: 60px;
+  }
+
+  .num-cosmic-actions {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .num-btn-recalc,
+  .num-btn-return,
+  .num-btn-secondary {
+    width: 100%;
+  }
+
+  .num-matrix-grid {
+    width: 210px;
+  }
+}
+
+/* 極窄手機螢幕 (360px) */
+@media (max-width: 360px) {
+  .market-panel-wrap.is-numerology-active {
+    padding: 8px 4px !important;
+  }
+
+  .market-panel.is-numerology-venue {
+    border-radius: 14px !important;
+  }
+
+  .market-panel.is-numerology-venue .ro-dialog-body {
+    padding: 0 8px 16px !important;
+  }
+
+  .num-header-pill {
+    font-size: 13.5px;
+    padding: 4px 14px;
+  }
+
+  .num-cosmic-dial-wrap {
+    width: 145px;
+    height: 145px;
+  }
+
+  .num-dial-number {
+    font-size: 54px;
+  }
+
+  .num-matrix-grid {
+    width: 185px;
+  }
+
+  .num-matrix-flanked {
+    gap: 6px;
+  }
+}
+
+
 /* RO Service Desk & Kafra Station */
+/* 生命靈數專屬全頁版面：保留既有流程與計算內容 */
+.market-panel-wrap.is-numerology-active {
+  padding: 0 !important;
+  background:
+    linear-gradient(90deg, rgba(12, 7, 27, 0.15), rgba(12, 7, 27, 0.48) 36%, rgba(12, 7, 27, 0.48) 68%, rgba(12, 7, 27, 0.18)),
+    url('../../assets/numerology-night-market-temple.png') center center / contain no-repeat,
+    #150c2c !important;
+  background-attachment: fixed !important;
+}
+
+.market-panel-wrap.is-numerology-active::after {
+  content: '生命靈數館';
+  position: fixed;
+  left: calc(50% - min(41.4vw, 73.6vh));
+  top: calc(50% - min(5.6vw, 10vh));
+  transform: translateX(-50%);
+  writing-mode: vertical-rl;
+  color: #ffe3a3;
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: clamp(12px, 1.15vw, 19px);
+  letter-spacing: 0.18em;
+  text-shadow: 0 1px 4px #210e32;
+  pointer-events: none;
+}
+
+.market-panel-wrap.is-numerology-active::before {
+  content: '玉皇宮';
+  position: fixed;
+  left: calc(50% + min(36.4vw, 64.7vh));
+  top: calc(50% - min(13vw, 23.1vh));
+  transform: translate(-50%, -50%);
+  color: #ffe7a9;
+  font: 700 clamp(10px, 1.1vw, 18px) var(--serif);
+  letter-spacing: 0.12em;
+  text-shadow: 0 1px 4px #140b27;
+  pointer-events: none;
+  z-index: 22;
+}
+
+.market-panel.is-numerology-venue {
+  max-width: none !important;
+  min-height: 100dvh;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.market-panel.is-numerology-venue::before {
+  display: none;
+}
+
+.market-panel.is-numerology-venue .ro-dialog-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding: 12px clamp(16px, 4vw, 56px) 0;
+}
+
+.market-panel.is-numerology-venue .ro-dialog-body {
+  width: min(1160px, 100%);
+  margin: 0 auto;
+  padding: 0 clamp(20px, 4vw, 48px) 56px !important;
+  box-sizing: border-box;
+}
+
+.market-panel.is-numerology-venue .num-cosmic-lead {
+  color: #eee5f7 !important;
+  font-size: 16px;
+  line-height: 1.8;
+}
+
+.market-panel.is-numerology-venue .num-input-view .num-cosmic-lead small {
+  color: #d8c9e8 !important;
+}
+
+.num-mystic-form .num-btn-recalc[type='submit'] {
+  position: relative;
+  justify-content: center;
+  text-align: center;
+}
+
+.num-mystic-form .num-btn-recalc[type='submit'] .btn-icon {
+  position: absolute;
+  left: 12px;
+}
+
+@media (min-width: 768px) {
+  .market-panel.is-numerology-venue .ro-dialog-body {
+    width: min(620px, 100%);
+  }
+
+  .market-panel.is-numerology-venue .num-mystic-container {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .num-mystic-container>.num-header-cartouche {
+    margin: 0 0 4px;
+  }
+
+  .num-mystic-container>.num-cosmic-dial-wrap {
+    width: 180px;
+    height: 180px;
+  }
+
+  .num-mystic-container>.num-input-view {
+    width: 100%;
+  }
+
+  .num-mystic-container>.num-cosmic-lead {
+    max-width: 520px;
+  }
+}
+
+@media (max-width: 767px) {
+  .market-panel-wrap.is-numerology-active::after {
+    display: none;
+  }
+
+  .market-panel-wrap.is-numerology-active::before {
+    display: block;
+    left: auto;
+    top: auto;
+    right: 3%;
+    bottom: 5%;
+    transform: none;
+    font-size: 12px;
+  }
+
+  .market-panel.is-numerology-venue .ro-dialog-body {
+    padding: 0 20px 40px !important;
+  }
+
+  .market-panel-wrap.is-numerology-active {
+    background:
+      linear-gradient(rgba(15, 8, 35, 0.26), rgba(15, 8, 35, 0.30)),
+      url('../../assets/numerology-mobile-temple.png') center bottom / 100% auto no-repeat,
+      #150c2c !important;
+    background-attachment: fixed !important;
+  }
+}
+
 .ro-service-grid {
   display: flex;
   flex-direction: column;
@@ -3778,16 +4387,7 @@ body.has-touch .npc-dialogue-bar {
     font-size: 12px;
   }
 
-  /* HUD & Touch controls */
-  .hud-top {
-    flex-direction: column;
-    align-items: stretch;
-    top: calc(36px + var(--safe-t));
-  }
-
-  .hud-buttons {
-    justify-content: flex-start;
-  }
+  /* HUD & Touch controls on Mobile */
 
   .map {
     left: 12px;
@@ -4412,3 +5012,6686 @@ body.has-touch .mode-bar .exit .key {
   margin-top: 14px;
   text-align: center;
 }
+
+.market-panel-wrap.is-service-desk-active {
+  position: fixed;
+  inset: 0;
+  padding: 0;
+  display: block;
+  overflow-y: auto;
+  background: url('../../assets/service-desk-background-desktop.png') center top / 100% auto no-repeat, #100821;
+}
+
+.market-panel-wrap.is-service-desk-active .market-panel {
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  min-height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #fff1d3;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.market-panel-wrap.is-service-desk-active .ro-dialog-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #1b1035;
+  border-bottom: 1px solid #98764a;
+  color: #f7d996;
+}
+
+.market-panel-wrap.is-service-desk-active .ro-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  width: min(1180px, 100%);
+  margin: auto;
+  padding: 36px clamp(16px, 4vw, 56px) 50px;
+  box-sizing: border-box;
+}
+
+.is-service-desk-active .service-desk-heading {
+  text-align: center;
+  order: 0;
+  min-height: clamp(190px, 20vw, 280px);
+}
+
+.is-service-desk-active .service-desk-heading span {
+  color: #d9b375;
+  letter-spacing: .14em;
+}
+
+.is-service-desk-active .service-desk-heading h2 {
+  margin: 14px 0 8px;
+  font-size: clamp(25px, 4vw, 48px);
+  color: #ffe2a1;
+}
+
+.is-service-desk-active .service-desk-heading p,
+.is-service-desk-active .market-service-actions p {
+  color: #e6d8ed;
+}
+
+.is-service-desk-active .market-service-actions {
+  order: 1;
+  margin: 0 !important;
+  background: #24163dcc !important;
+  border: 1px solid #a68450 !important;
+  border-radius: 16px;
+}
+
+.is-service-desk-active .market-service-actions h3 {
+  text-align: center;
+  color: #f4d18a;
+  font-size: 18px;
+  letter-spacing: .08em;
+  margin: 6px 0 17px;
+}
+
+.is-service-desk-active .market-service-actions>div {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  counter-reset: service-venue;
+}
+
+.is-service-desk-active .market-service-actions .btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  counter-increment: service-venue;
+  min-height: 172px;
+  padding: 28px 12px 17px;
+  border: 1px solid #e5c47b !important;
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 30%, #755096 0%, #392251 55%, #1b1232 100%) !important;
+  color: #fff1d5 !important;
+  box-shadow: inset 0 0 0 3px #d6aa4d44, 0 6px 14px #05001488, 0 0 12px #dcae5340 !important;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+  white-space: normal;
+  line-height: 1.35;
+}
+
+.is-service-desk-active .market-service-actions .btn::before {
+  content: counter(service-venue);
+  position: absolute;
+  top: 7px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: linear-gradient(#ffeab1, #d9ad54);
+  color: #302018;
+  font-size: 13px;
+  box-shadow: 0 1px 4px #0008;
+}
+
+.is-service-desk-active .market-service-actions .btn::after {
+  content: '›';
+  position: absolute;
+  bottom: 7px;
+  right: 12px;
+  color: #f8d280;
+  font-size: 22px;
+}
+
+.is-service-desk-active .market-service-actions .btn:hover,
+.is-service-desk-active .market-service-actions .btn:focus-visible {
+  border-color: #fff1bb !important;
+  box-shadow: inset 0 0 0 3px #fbe5a388, 0 0 18px #f7cd7c99 !important;
+}
+
+.is-service-desk-active .market-service-actions .btn .service-icon {
+  display: block;
+  width: 112px;
+  height: 168px;
+  flex: none;
+  background: url('../../assets/service-desk-icons.png') 0% center / 500% 100% no-repeat;
+  filter: drop-shadow(0 3px 6px #0009);
+}
+
+.is-service-desk-active .market-service-actions .btn:nth-child(2) .service-icon {
+  background-position: 25% center;
+}
+
+.is-service-desk-active .market-service-actions .btn:nth-child(3) .service-icon {
+  background-position: 50% center;
+}
+
+.is-service-desk-active .market-service-actions .btn:nth-child(4) .service-icon {
+  background-position: 75% center;
+}
+
+.is-service-desk-active .market-service-actions .btn:nth-child(5) .service-icon {
+  background-position: 100% center;
+}
+
+.is-service-desk-active .service-icon svg {
+  display: none;
+}
+
+.is-service-desk-active .ro-memo-section {
+  order: 2;
+  margin: 0;
+  padding: 18px 22px;
+  border: 1px solid #a68450;
+  border-radius: 16px;
+  background: #24163dee;
+}
+
+.is-service-desk-active .ro-memo-section h3 {
+  color: #f7d58c;
+}
+
+.is-service-desk-active .ro-memo-section p {
+  color: #e9ddef;
+}
+
+.is-service-desk-active .ro-memo-input {
+  box-sizing: border-box;
+  width: 100%;
+  background: #140e29;
+  border: 1px solid #b99a66;
+  border-radius: 10px;
+  color: #fff;
+  padding: 12px;
+}
+
+.is-service-desk-active .ro-service-grid {
+  order: 4;
+}
+
+.is-service-desk-active .ro-line-cta {
+  order: 5;
+}
+
+.is-service-desk-active .ro-teleport-section {
+  order: 6;
+}
+
+.is-service-desk-active .ro-dialog-body>.row {
+  order: 3;
+  justify-content: center;
+  margin-top: 0 !important;
+}
+
+.is-service-desk-active .ro-dialog-body>.row .btn {
+  min-height: 46px;
+  padding: 10px 36px;
+  background: linear-gradient(#ffdf94, #d5a344) !important;
+  color: #291a17 !important;
+  border: 1px solid #ffe6a8;
+  font-weight: 700;
+}
+
+@media (min-width: 641px) {
+  .market-panel-wrap.is-service-desk-active .ro-dialog-body {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(180px, 1fr);
+    align-items: start;
+    padding-top: 5px;
+    gap: 14px;
+  }
+
+  .is-service-desk-active .service-desk-heading,
+  .is-service-desk-active .market-service-actions,
+  .is-service-desk-active .ro-service-grid,
+  .is-service-desk-active .ro-line-cta,
+  .is-service-desk-active .ro-teleport-section {
+    grid-column: 1 / -1;
+  }
+
+  .is-service-desk-active .ro-memo-section {
+    grid-column: 1;
+  }
+
+  .is-service-desk-active .ro-dialog-body>.row {
+    grid-column: 2;
+    align-self: center;
+  }
+
+  .is-service-desk-active .service-desk-heading span {
+    display: none;
+  }
+
+  .is-service-desk-active .service-desk-heading h2 {
+    margin: 3px 0;
+    font-size: clamp(25px, 3vw, 42px);
+    text-shadow: 0 2px 8px #10001b;
+  }
+
+  .is-service-desk-active .service-desk-heading p {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .market-panel-wrap.is-service-desk-active {
+    background: url('../../assets/service-desk-background-mobile.png') center top / 100% auto no-repeat, #100821;
+  }
+
+  .is-service-desk-active .service-desk-heading {
+    min-height: 110px;
+    padding: 0;
+  }
+
+  .is-service-desk-active .market-service-actions>div {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .is-service-desk-active .market-service-actions .btn {
+    min-height: 125px;
+    font-size: 14px;
+  }
+
+  .is-service-desk-active .market-service-actions .btn .service-icon {
+    width: 74px;
+    height: 111px;
+  }
+
+  .is-service-desk-active .service-desk-heading h2 {
+    font-size: clamp(19px, 5.5vw, 24px);
+    white-space: nowrap;
+  }
+}
+
+/* ========================================================
+   Card House (牌卡靈感屋) — 滿版紫金星空體驗
+   ======================================================== */
+body.is-card-house-open {
+  overflow: hidden !important;
+}
+
+body.is-card-house-open .market-ro-hud,
+body.is-card-house-open .app-version-badge,
+body.is-card-house-open .hud-top {
+  display: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
+.market-panel-wrap.is-card-house-active {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 220 !important;
+  width: 100% !important;
+  height: 100% !important;
+  padding: 0 !important;
+  display: block !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  background:
+    linear-gradient(180deg, rgba(16, 9, 34, 0.34) 0%, rgba(18, 10, 38, 0.58) 55%, rgba(12, 7, 26, 0.80) 100%),
+    url('../../assets/card-house-background-desktop.jpg') center top / cover no-repeat fixed,
+    #120924 !important;
+}
+
+.market-panel-wrap.is-card-house-active .market-panel.is-card-house-venue {
+  width: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  min-height: 100% !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+  color: #f9eed7;
+}
+
+.market-panel-wrap.is-card-house-active .ro-dialog-bar {
+  display: none !important;
+}
+
+.market-panel-wrap.is-card-house-active .ro-dialog-body {
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  overflow: visible !important;
+  max-height: none !important;
+}
+
+.card-house-stage {
+  position: relative;
+  z-index: 2;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 12px clamp(14px, 3.5vw, 32px) 44px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.card-house-curtain-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 12% 18%, rgba(255, 210, 122, 0.12) 0%, transparent 28%),
+    radial-gradient(circle at 88% 18%, rgba(255, 210, 122, 0.12) 0%, transparent 28%),
+    radial-gradient(circle at 50% 42%, rgba(164, 108, 255, 0.12) 0%, transparent 54%),
+    linear-gradient(90deg, rgba(14, 6, 32, 0.72) 0%, rgba(28, 12, 58, 0.24) 14%, transparent 32%, transparent 68%, rgba(28, 12, 58, 0.24) 86%, rgba(14, 6, 32, 0.72) 100%),
+    radial-gradient(ellipse at center, transparent 52%, rgba(8, 3, 22, 0.68) 100%);
+}
+
+.card-house-topbar {
+  position: sticky;
+  top: 10px;
+  z-index: 10;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  pointer-events: none;
+}
+
+.card-house-close-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 20px;
+  border: 1px solid rgba(242, 204, 130, 0.78);
+  border-radius: 999px;
+  background: rgba(20, 12, 44, 0.92);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #fce4aa;
+  font: 700 14px var(--sans);
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(4, 1, 16, 0.7);
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.15s ease;
+}
+
+.card-house-close-btn:hover,
+.card-house-close-btn:focus-visible {
+  border-color: #ffe8b0;
+  background: rgba(58, 34, 106, 0.96);
+  color: #fff6da;
+  outline: 2px solid rgba(255, 226, 150, 0.6);
+  outline-offset: 2px;
+}
+
+.card-house-hero {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 14px 4px;
+  border-radius: 20px;
+  background: radial-gradient(ellipse at center, rgba(16, 9, 36, 0.68) 0%, rgba(16, 9, 36, 0) 76%);
+}
+
+.card-house-star-emblem {
+  font-size: 24px;
+  line-height: 1;
+  color: #fbe097;
+  text-shadow: 0 0 18px rgba(250, 220, 138, 0.9);
+}
+
+.card-house-title {
+  margin: 0 !important;
+  font-family: var(--serif) !important;
+  font-size: clamp(32px, 4.4vw, 48px) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.14em;
+  line-height: 1.12;
+  color: #fce29f !important;
+  text-shadow: 0 4px 22px rgba(8, 2, 22, 0.95), 0 0 30px rgba(242, 198, 108, 0.48);
+}
+
+.card-house-subtitle {
+  margin: 0 !important;
+  color: #f4dfb1 !important;
+  font-size: clamp(14px, 2vw, 17px);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-shadow: 0 2px 12px rgba(6, 2, 18, 0.95);
+}
+
+.card-house-disclaimer {
+  margin: 2px 0 0 !important;
+  max-width: 640px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #e4d8f4 !important;
+  text-shadow: 0 1px 8px rgba(8, 3, 20, 0.9);
+}
+
+.card-house-glass {
+  box-sizing: border-box;
+  width: 100%;
+  padding: clamp(16px, 2.2vw, 22px);
+  border-radius: 22px;
+  border: 1.5px solid rgba(235, 196, 120, 0.58);
+  background: linear-gradient(180deg, rgba(24, 15, 50, 0.88) 0%, rgba(15, 9, 34, 0.92) 100%);
+  box-shadow: 0 22px 58px rgba(4, 1, 16, 0.72), inset 0 0 0 1px rgba(255, 228, 162, 0.14);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.card-house-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 6px;
+  border-radius: 16px;
+  border: 1px solid rgba(226, 188, 114, 0.36);
+  background: rgba(12, 7, 28, 0.78);
+}
+
+.card-house-tab {
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #d6c5ea;
+  font: 700 16px var(--serif);
+  letter-spacing: 0.08em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card-house-tab:hover,
+.card-house-tab:focus-visible {
+  color: #fff3d6;
+  background: rgba(54, 33, 98, 0.55);
+  outline: 2px solid rgba(248, 214, 136, 0.45);
+  outline-offset: 2px;
+}
+
+.card-house-tab.is-active {
+  border-color: #f4cf7e;
+  background: linear-gradient(180deg, rgba(88, 54, 152, 0.95), rgba(52, 30, 100, 0.96));
+  color: #fff5d8;
+  box-shadow: 0 4px 16px rgba(8, 3, 24, 0.55), 0 0 16px rgba(242, 198, 108, 0.28);
+}
+
+.card-house-picker {
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.card-house-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 14px;
+}
+
+.card-house-section-head h3 {
+  margin: 0 !important;
+  color: #f8da94 !important;
+  font: 700 20px var(--serif) !important;
+  letter-spacing: 0.08em;
+}
+
+.card-house-section-head p {
+  margin: 0 !important;
+  color: #d7c7eb !important;
+  font-size: 13.5px !important;
+}
+
+.card-house-topics {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px !important;
+  width: 100%;
+}
+
+.card-house-topic-btn {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 54px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(214, 180, 122, 0.42);
+  background: rgba(34, 22, 68, 0.78);
+  color: #efe2fa;
+  font: 700 16px var(--sans);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+}
+
+.card-house-topic-btn:hover,
+.card-house-topic-btn:focus-visible {
+  border-color: rgba(248, 214, 136, 0.9);
+  background: rgba(62, 38, 114, 0.9);
+  color: #fff6dc;
+  outline: 2px solid rgba(248, 214, 136, 0.5);
+  outline-offset: 2px;
+}
+
+.card-house-topic-btn.is-selected {
+  border-color: #f8d888;
+  background: linear-gradient(180deg, rgba(94, 58, 162, 0.95), rgba(54, 31, 104, 0.96));
+  color: #fff6dc;
+  box-shadow: 0 0 22px rgba(244, 200, 110, 0.42), inset 0 0 0 1px rgba(255, 236, 182, 0.42);
+}
+
+.card-house-topic-icon {
+  color: #f7d27f;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.card-house-draw-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 0;
+}
+
+/* Hero Crystal Ball + 5 Large Orbiting Tarot Cards (single GPU-composited transform animation) */
+.card-house-orb-stage {
+  --orbit-r: 108px;
+  position: relative;
+  width: min(320px, 100%);
+  height: 290px;
+  margin: 4px auto;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  flex: none;
+}
+
+.card-house-stage-lights {
+  position: absolute;
+  inset: -6px -28px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.card-house-stage-lights .stage-charm {
+  position: absolute;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: rgba(255, 224, 146, 0.78);
+  filter: drop-shadow(0 0 8px rgba(255, 212, 118, 0.65));
+  animation: cardHouseCharmSway 4.8s ease-in-out infinite alternate;
+}
+
+.card-house-stage-lights .stage-charm.left-charm {
+  left: 8px;
+}
+
+.card-house-stage-lights .stage-charm.right-charm {
+  right: 8px;
+  animation-delay: -2.2s;
+}
+
+.card-house-stage-lights .stage-charm i {
+  width: 1px;
+  height: 36px;
+  background: linear-gradient(180deg, rgba(248, 212, 132, 0.1), rgba(248, 212, 132, 0.75));
+  border-left: 1px dotted rgba(255, 232, 168, 0.72);
+}
+
+.card-house-stage-lights .stage-charm b {
+  font-size: 13px;
+  line-height: 1;
+  margin-top: 2px;
+}
+
+.card-house-stage-lights .stage-bokeh {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 230, 158, 0.78) 0%, rgba(246, 192, 96, 0.28) 48%, transparent 76%);
+  animation: cardHouseBokehFloat 4.2s ease-in-out infinite alternate;
+}
+
+.card-house-stage-lights .stage-bokeh.b1 { width: 14px; height: 14px; top: 22%; left: 4%; animation-delay: 0s; }
+.card-house-stage-lights .stage-bokeh.b2 { width: 10px; height: 10px; top: 68%; left: 10%; animation-delay: -1.1s; }
+.card-house-stage-lights .stage-bokeh.b3 { width: 15px; height: 15px; top: 26%; right: 5%; animation-delay: -2.1s; }
+.card-house-stage-lights .stage-bokeh.b4 { width: 11px; height: 11px; top: 72%; right: 11%; animation-delay: -0.7s; }
+
+.card-house-orb-focus {
+  position: absolute;
+  z-index: 1;
+  width: 248px;
+  height: 248px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 224, 138, 0.28) 0%, rgba(178, 116, 255, 0.22) 45%, transparent 74%);
+  opacity: 0;
+  transform: scale(0.84);
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+
+.card-house-orb-stage.is-drawing .card-house-orb-focus {
+  opacity: 1;
+  transform: scale(1.14);
+}
+
+.card-house-orb-aura {
+  position: absolute;
+  width: 224px;
+  height: 224px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, rgba(164, 114, 255, 0.44) 0%, rgba(88, 116, 236, 0.24) 36%, rgba(246, 204, 118, 0.16) 56%, rgba(20, 10, 44, 0) 76%);
+  animation: cardHouseAuraBreathe 5.5s ease-in-out infinite;
+  transition: transform 0.6s ease, opacity 0.6s ease;
+}
+
+.card-house-orb-aura::after {
+  content: '';
+  position: absolute;
+  inset: 22px;
+  border-radius: 50%;
+  border: 1px solid rgba(196, 158, 255, 0.24);
+  box-shadow: 0 0 24px rgba(166, 118, 255, 0.28), inset 0 0 18px rgba(248, 212, 132, 0.14);
+}
+
+.card-house-orb-stage .orb-sparkle {
+  position: absolute;
+  z-index: 4;
+  color: #ffeca8;
+  font-size: 16px;
+  line-height: 1;
+  opacity: 0;
+  pointer-events: none;
+  text-shadow: 0 0 12px rgba(255, 224, 138, 0.95);
+  transition: opacity 0.35s ease;
+}
+
+.card-house-orb-stage .orb-sparkle.s1 {
+  top: 14px;
+  left: 26px;
+}
+
+.card-house-orb-stage .orb-sparkle.s2 {
+  top: 18px;
+  right: 24px;
+}
+
+.card-house-orb-stage .orb-sparkle.s3 {
+  top: 50%;
+  left: 6px;
+}
+
+.card-house-orb-stage .orb-sparkle.s4 {
+  top: 50%;
+  right: 6px;
+}
+
+.card-house-orb-stage .orb-sparkle.s5 {
+  bottom: 16px;
+  left: 32px;
+}
+
+.card-house-orb-stage .orb-sparkle.s6 {
+  bottom: 14px;
+  right: 30px;
+}
+
+.card-house-orb {
+  position: relative;
+  z-index: 2;
+  width: 118px;
+  height: 118px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 36% 28%, rgba(255, 246, 224, 0.72) 0%, rgba(210, 176, 255, 0.56) 18%, rgba(110, 68, 204, 0.48) 42%, transparent 66%),
+    radial-gradient(circle at 68% 72%, rgba(248, 204, 116, 0.36) 0%, rgba(92, 118, 238, 0.28) 42%, transparent 70%),
+    radial-gradient(circle at 50% 52%, #392072 0%, #1f144b 54%, #100a2c 85%, #09051b 100%);
+  border: 2px solid rgba(248, 216, 142, 0.88);
+  box-shadow:
+    0 0 0 4px rgba(178, 134, 255, 0.14),
+    0 0 42px rgba(162, 112, 255, 0.68),
+    0 0 20px rgba(248, 214, 136, 0.48),
+    inset -14px -16px 28px rgba(8, 4, 26, 0.82),
+    inset 10px 10px 22px rgba(232, 206, 255, 0.38),
+    inset 0 -8px 18px rgba(248, 206, 122, 0.28);
+  overflow: hidden;
+  animation: cardHouseOrbBreathe 5.5s ease-in-out infinite;
+  transition: transform 0.5s ease, box-shadow 0.5s ease, border-color 0.5s ease;
+}
+
+/* Drawing ritual active state: crystal ball gradually charges bright, 5 large cards accelerate visibly */
+.card-house-orb-stage.is-drawing .card-house-orb {
+  animation: cardHouseOrbCharge 2.8s ease-in-out forwards;
+}
+
+.card-house-orb-stage.is-drawing .card-house-orb-aura {
+  transform: scale(1.24);
+  opacity: 1;
+}
+
+.card-house-orb-stage.is-drawing .card-house-orbit {
+  animation-duration: 1.35s;
+  border-color: rgba(255, 228, 152, 0.82);
+  box-shadow: 0 0 24px rgba(246, 211, 129, 0.32);
+}
+
+.card-house-orb-stage.is-drawing .card-house-orbit .orbit-card {
+  border-color: #fff5cc;
+  color: #fff6d1;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 240, 190, 0.55),
+    inset 0 0 10px rgba(255, 224, 138, 0.32),
+    0 6px 18px rgba(6, 2, 20, 0.76),
+    0 0 18px rgba(255, 222, 134, 0.85),
+    0 0 28px rgba(182, 126, 255, 0.48);
+}
+
+.card-house-orb-stage.is-drawing .card-house-orbit .orbit-card .tarot-card-svg {
+  filter: drop-shadow(0 0 5px rgba(255, 232, 156, 0.92));
+}
+
+.card-house-orb-stage.is-drawing .orb-sparkle {
+  animation: cardHouseSparkle 1.05s ease-in-out infinite;
+}
+
+.card-house-orb-stage.is-drawing .orb-sparkle.s2 {
+  animation-delay: 0.18s;
+}
+
+.card-house-orb-stage.is-drawing .orb-sparkle.s3 {
+  animation-delay: 0.36s;
+}
+
+.card-house-orb-stage.is-drawing .orb-sparkle.s4 {
+  animation-delay: 0.54s;
+}
+
+.card-house-orb-stage.is-drawing .orb-sparkle.s5 {
+  animation-delay: 0.72s;
+}
+
+.card-house-orb-stage.is-drawing .orb-sparkle.s6 {
+  animation-delay: 0.90s;
+}
+
+/* Post-reveal calm state: gentler motion so reading is undisturbed */
+.card-house-orb-stage.is-revealed .card-house-orbit {
+  animation-duration: 28s;
+  opacity: 0.84;
+}
+
+.card-house-orb-stage.is-revealed .card-house-orb {
+  animation: none;
+}
+
+.card-house-orb-core {
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 58% 60%, rgba(255, 224, 146, 0.46) 0%, rgba(154, 102, 244, 0.28) 46%, rgba(66, 94, 218, 0.16) 68%, transparent 82%);
+  display: grid;
+  place-items: center;
+}
+
+.card-house-orb-stars {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0 6px rgba(255, 232, 168, 0.65));
+  animation: cardHouseStarTwinkle 4.2s ease-in-out infinite alternate;
+}
+
+.card-house-orb-glint {
+  position: absolute;
+  top: 10px;
+  left: 14px;
+  width: 46px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 45% 42%, rgba(255, 253, 245, 0.64) 0%, rgba(232, 212, 255, 0.26) 52%, rgba(255, 255, 255, 0) 78%);
+  transform: rotate(-30deg);
+  filter: blur(0.6px);
+}
+
+.card-house-orb-glint::after {
+  content: '';
+  position: absolute;
+  top: 56px;
+  left: 38px;
+  width: 34px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(255, 226, 152, 0.36) 0%, rgba(190, 148, 255, 0.14) 58%, transparent 82%);
+  transform: rotate(12deg);
+}
+
+.card-house-orb-ring {
+  position: absolute;
+  z-index: 1;
+  width: 144px;
+  height: 144px;
+  border-radius: 50%;
+  border: 1px solid rgba(246, 211, 129, 0.46);
+  box-shadow:
+    0 0 20px rgba(246, 211, 129, 0.24),
+    inset 0 0 14px rgba(172, 122, 255, 0.22);
+  animation: cardHouseRingPulse 4.8s ease-in-out infinite;
+}
+
+.card-house-orb-ring::before {
+  content: '';
+  position: absolute;
+  inset: -12px;
+  border-radius: 50%;
+  border: 1px solid rgba(196, 158, 255, 0.28);
+  box-shadow: 0 0 16px rgba(164, 114, 255, 0.2);
+}
+
+.card-house-orbit {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  margin: auto;
+  width: 216px;
+  height: 216px;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(242, 204, 126, 0.45);
+  animation: cardHouseOrbitSpin 14s linear infinite;
+  will-change: transform;
+}
+
+.card-house-orbit .orbit-card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44px;
+  height: 64px;
+  border-radius: 6px;
+  border: 1.5px solid #f6d78a;
+  background:
+    radial-gradient(circle at 50% 48%, rgba(248, 212, 130, 0.22) 0%, rgba(146, 92, 238, 0.18) 52%, transparent 78%),
+    linear-gradient(155deg, #2d1859 0%, #170e38 56%, #0c0720 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 234, 176, 0.34),
+    inset 0 0 10px rgba(176, 126, 255, 0.25),
+    0 6px 16px rgba(6, 2, 20, 0.8),
+    0 0 14px rgba(246, 212, 134, 0.48);
+  color: #fce49e;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  overflow: hidden;
+  transform: translate(-50%, -50%) rotate(calc(var(--i, 0) * 72deg)) translateY(calc(-1 * var(--orbit-r)));
+  transition: border-color 0.3s ease, box-shadow 0.3s ease, color 0.3s ease;
+}
+
+.card-house-orbit .orbit-card i {
+  font-style: normal;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: inherit;
+  animation: cardHouseCardFloatTilt 3.2s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * -0.64s);
+  will-change: transform;
+}
+
+.card-house-orb-stage.is-drawing .card-house-orbit .orbit-card i {
+  animation-duration: 1.1s;
+}
+
+@keyframes cardHouseCardFloatTilt {
+  0%, 100% {
+    transform: translateY(-3.5px) rotate(-3.5deg) scale(0.98);
+  }
+  50% {
+    transform: translateY(3.5px) rotate(3.5deg) scale(1.04);
+  }
+}
+
+@keyframes cardHouseCharmSway {
+  0% { transform: rotate(-3deg) translateY(0); }
+  100% { transform: rotate(3deg) translateY(2px); }
+}
+
+@keyframes cardHouseBokehFloat {
+  0% { opacity: 0.35; transform: translateY(2px) scale(0.88); }
+  100% { opacity: 0.88; transform: translateY(-4px) scale(1.14); }
+}
+
+.tarot-card-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: drop-shadow(0 0 3px rgba(252, 224, 148, 0.52));
+}
+
+@keyframes cardHouseAuraBreathe {
+  0%, 100% {
+    transform: scale(0.97);
+    opacity: 0.86;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+@keyframes cardHouseRingPulse {
+  0%, 100% {
+    transform: scale(0.99);
+    opacity: 0.82;
+  }
+  50% {
+    transform: scale(1.03);
+    opacity: 1;
+  }
+}
+
+@keyframes cardHouseStarTwinkle {
+  0% {
+    opacity: 0.76;
+    transform: scale(0.96) rotate(-4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.04) rotate(4deg);
+  }
+}
+
+@keyframes cardHouseOrbitSpin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes cardHouseOrbBreathe {
+
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+
+  50% {
+    filter: brightness(1.14);
+  }
+}
+
+@keyframes cardHouseOrbCharge {
+  0% {
+    transform: scale(1);
+    border-color: rgba(248, 214, 136, 0.9);
+    box-shadow:
+      0 0 38px rgba(176, 122, 255, 0.72),
+      0 0 18px rgba(248, 214, 136, 0.56),
+      inset -12px -14px 24px rgba(16, 6, 38, 0.68),
+      inset 8px 8px 18px rgba(255, 244, 214, 0.5);
+  }
+
+  70% {
+    transform: scale(1.11);
+    border-color: #fff6d0;
+    box-shadow:
+      0 0 58px rgba(214, 162, 255, 0.96),
+      0 0 32px rgba(255, 228, 146, 0.92),
+      inset -8px -10px 18px rgba(24, 10, 56, 0.45),
+      inset 10px 10px 22px rgba(255, 250, 232, 0.8);
+  }
+
+  100% {
+    transform: scale(1.14);
+    border-color: #fff9e0;
+    box-shadow:
+      0 0 66px rgba(226, 178, 255, 1),
+      0 0 38px rgba(255, 234, 158, 0.98),
+      inset -6px -8px 14px rgba(28, 12, 64, 0.35),
+      inset 12px 12px 24px rgba(255, 252, 240, 0.9);
+  }
+}
+
+@keyframes cardHouseSparkle {
+
+  0%,
+  100% {
+    opacity: 0.16;
+    transform: scale(0.8);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.22);
+  }
+}
+
+@keyframes cardHouseCardReveal {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.93);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cardHouseProgressFill {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.card-house-draw-progress {
+  width: min(260px, 85%);
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(248, 214, 136, 0.16);
+  overflow: hidden;
+  margin: 4px 0 2px;
+}
+
+.card-house-draw-progress span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #b982ff 0%, #fae09b 100%);
+  transform-origin: left center;
+  animation: cardHouseProgressFill 3.2s linear forwards;
+}
+
+.card-house-topic-btn:disabled {
+  opacity: 0.56;
+  cursor: not-allowed;
+}
+
+.card-house-draw-btn.is-drawing,
+.card-house-draw-btn:disabled {
+  cursor: progress;
+  opacity: 0.94;
+  border-color: #ffeab0;
+  box-shadow:
+    inset 0 0 0 3px rgba(255, 236, 178, 0.36),
+    0 10px 30px rgba(10, 4, 28, 0.72),
+    0 0 30px rgba(248, 210, 126, 0.58);
+}
+
+.is-card-house-active .card-house-meaning-box.is-drawing-status {
+  border-style: dashed !important;
+  border-color: rgba(248, 214, 136, 0.68) !important;
+}
+
+.card-house-drawing-msg {
+  color: #f8e3b0 !important;
+  font-weight: 600;
+}
+
+.card-house-empty-glyph.is-pulsing {
+  animation: cardHouseSparkle 1.2s ease-in-out infinite;
+}
+
+.is-card-house-active .card-house-card.is-reveal-anim {
+  animation: cardHouseCardReveal 0.65s ease-out var(--reveal-delay, 0ms) both;
+}
+
+/* Windows 桌面環境若停用系統視窗動畫 (SPI_GETCLIENTAREAANIMATION=False) 會觸發 prefers-reduced-motion: reduce，
+   此處保留牌卡靈感屋的水晶球與環繞塔羅牌旋轉動畫，確保電腦版與手機版皆能完整看到牌卡旋轉。 */
+
+.card-house-draw-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-width: min(330px, 100%);
+  min-height: 60px;
+  padding: 14px 36px;
+  border-radius: 999px;
+  border: 2px solid #f0c979;
+  background: linear-gradient(180deg, #5d38a0 0%, #361d68 100%);
+  color: #fff5d6;
+  font: 700 21px var(--serif);
+  letter-spacing: 0.14em;
+  cursor: pointer;
+  box-shadow:
+    inset 0 0 0 3px rgba(248, 214, 136, 0.28),
+    0 10px 30px rgba(10, 4, 28, 0.7),
+    0 0 26px rgba(240, 196, 106, 0.44);
+  transition: transform 0.16s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.card-house-draw-btn:hover,
+.card-house-draw-btn:focus-visible {
+  border-color: #fff2c4;
+  box-shadow:
+    inset 0 0 0 3px rgba(255, 236, 178, 0.44),
+    0 12px 34px rgba(10, 4, 28, 0.76),
+    0 0 34px rgba(250, 214, 130, 0.62);
+  transform: translateY(-1px);
+  outline: 2px solid rgba(255, 232, 168, 0.55);
+  outline-offset: 3px;
+}
+
+.card-house-draw-btn .draw-btn-ornament {
+  color: #fadd8f;
+  font-size: 16px;
+}
+
+.card-house-draw-caption {
+  margin: 0 !important;
+  color: #e2cfa8 !important;
+  font-size: 14px !important;
+  letter-spacing: 0.08em;
+}
+
+.is-card-house-active .card-house-meaning-box,
+.is-card-house-active .spread-result.card-house-meaning-box {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 !important;
+  padding: clamp(16px, 2.6vw, 22px) !important;
+  border-radius: 16px !important;
+  border: 1px solid rgba(226, 188, 114, 0.42) !important;
+  background: rgba(13, 8, 30, 0.80) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 226, 158, 0.08) !important;
+  color: #f4ead6 !important;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.is-card-house-active .card-house-meaning-box.is-empty {
+  border-style: dashed !important;
+  border-color: rgba(226, 188, 114, 0.45) !important;
+}
+
+.card-house-box-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.card-house-box-head h3 {
+  margin: 0 !important;
+  color: #f6d58c !important;
+  font: 700 18px var(--serif) !important;
+}
+
+.card-house-box-tag {
+  font-size: 12px;
+  color: #d7c5ea;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(215, 197, 234, 0.28);
+  background: rgba(45, 29, 82, 0.55);
+}
+
+.card-house-empty-body {
+  text-align: center;
+  padding: 16px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.card-house-empty-body p {
+  margin: 0 !important;
+  color: #dfd3ef !important;
+  font-size: 14px;
+  line-height: 1.7;
+  max-width: 480px;
+}
+
+.card-house-empty-glyph {
+  color: #e6c071;
+  font-size: 16px;
+  letter-spacing: 0.25em;
+  opacity: 0.85;
+}
+
+.is-card-house-active .card-house-card {
+  min-height: 0;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--card-color) 58%, #f4d38a);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--card-color) 18%, #27194b), rgba(16, 11, 36, 0.94));
+  box-shadow: 0 8px 22px rgba(6, 2, 20, 0.45);
+  gap: 6px;
+}
+
+.card-house-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.is-card-house-active .card-house-card i {
+  width: 40px;
+  height: 40px;
+  font-size: 22px;
+}
+
+.is-card-house-active .card-house-card small {
+  color: #f4d48c;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(244, 212, 140, 0.12);
+  border: 1px solid rgba(244, 212, 140, 0.34);
+}
+
+.is-card-house-active .card-house-card b {
+  font-size: 22px;
+  color: #fff3d4;
+}
+
+.is-card-house-active .card-house-card p {
+  color: #efe6f8;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.is-card-house-active .card-house-card em {
+  color: #d6cae8;
+  font-size: 13px;
+}
+
+.is-card-house-active .card-note-label {
+  color: #f2dfb6;
+  margin: 6px 0 0;
+}
+
+.is-card-house-active .card-note {
+  box-sizing: border-box;
+  width: 100%;
+  background: rgba(20, 13, 44, 0.88);
+  border: 1px solid rgba(235, 198, 126, 0.45);
+  color: #fff6e5;
+}
+
+.card-house-note-actions {
+  justify-content: flex-end;
+}
+
+.is-card-house-active .card-house-note-actions .btn.primary {
+  border: 1px solid #f4cf7e !important;
+  background: linear-gradient(180deg, #fae09b 0%, #cf9a3c 100%) !important;
+  color: #251510 !important;
+  font-weight: 700 !important;
+  box-shadow: 0 4px 14px rgba(8, 3, 20, 0.45) !important;
+}
+
+.is-card-house-active .card-house-daily-panel {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 !important;
+  padding: 6px 0 4px !important;
+  border: 0 !important;
+  background: transparent !important;
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.card-house-daily-header {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.card-house-daily-badge {
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(246, 211, 129, 0.55);
+  background: rgba(74, 46, 126, 0.62);
+  color: #fce29d;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+
+.card-house-daily-header h3 {
+  margin: 0 !important;
+  color: #f9dc94 !important;
+  font: 700 24px var(--serif) !important;
+  letter-spacing: 0.1em;
+}
+
+.card-house-daily-header p {
+  margin: 0 !important;
+  color: #ded2f0 !important;
+  font-size: 14px;
+  line-height: 1.65;
+  max-width: 520px;
+}
+
+.card-house-daily-card-wrap {
+  width: min(560px, 100%);
+}
+
+.is-card-house-active .card-house-card.is-daily-hero {
+  padding: 22px 24px;
+  gap: 10px;
+}
+
+.is-card-house-active .card-house-card.is-daily-hero b {
+  font-size: 28px;
+}
+
+.is-card-house-active .card-house-card.is-daily-hero p {
+  font-size: 16px;
+}
+
+.card-house-switch-hint {
+  display: flex;
+  justify-content: center;
+}
+
+.card-house-secondary-btn {
+  min-height: 44px;
+  padding: 8px 22px;
+  border-radius: 999px;
+  border: 1px solid rgba(235, 198, 126, 0.58);
+  background: rgba(46, 28, 86, 0.84);
+  color: #fae1a4;
+  font: 600 14.5px var(--sans);
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.card-house-secondary-btn:hover,
+.card-house-secondary-btn:focus-visible {
+  border-color: #ffe8b0;
+  background: rgba(68, 42, 124, 0.94);
+  color: #fff6dc;
+  outline: 2px solid rgba(255, 226, 150, 0.5);
+  outline-offset: 2px;
+}
+
+.card-house-storage {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 14px 18px;
+  border-radius: 14px;
+  border: 1px solid rgba(226, 188, 114, 0.34);
+  background: rgba(20, 12, 42, 0.82);
+  color: #e4d7f3;
+  flex-wrap: wrap;
+}
+
+.card-house-clear-btn {
+  border: 1px solid rgba(235, 198, 126, 0.5) !important;
+  background: rgba(45, 27, 82, 0.82) !important;
+  color: #f7dc9b !important;
+}
+
+.card-house-clear-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.card-house-footer {
+  justify-content: center;
+  margin-top: 2px;
+}
+
+.card-house-return-btn {
+  min-width: 180px;
+  min-height: 46px;
+  padding: 10px 30px !important;
+  border-radius: 999px !important;
+  border: 1px solid #f4cf7e !important;
+  background: linear-gradient(180deg, #fae09b 0%, #cf9a3c 100%) !important;
+  color: #251510 !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.08em;
+}
+
+@media (max-width: 767px) {
+  .market-panel-wrap.is-card-house-active {
+    background:
+      linear-gradient(180deg, rgba(16, 9, 34, 0.26) 0%, rgba(18, 10, 38, 0.56) 42%, rgba(12, 7, 26, 0.82) 100%),
+      url('../../assets/card-house-background-mobile.jpg') center top / cover no-repeat fixed,
+      #120924 !important;
+  }
+
+  .card-house-stage {
+    padding: 14px 14px 44px;
+    gap: 16px;
+  }
+
+  .is-card-house-active .spread-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .card-house-tab {
+    min-height: 46px;
+    padding: 8px 8px;
+    font-size: clamp(13px, 3.7vw, 15px);
+    gap: 5px;
+    white-space: nowrap;
+    letter-spacing: 0.04em;
+  }
+
+  .card-house-topics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px !important;
+  }
+
+  .card-house-topic-btn {
+    min-height: 50px;
+    padding: 10px 10px;
+    font-size: 15px;
+  }
+
+  .card-house-draw-btn {
+    width: 100%;
+    min-width: 0;
+    min-height: 56px;
+    font-size: 18px;
+    padding: 12px 18px;
+  }
+
+  .card-house-orb-stage {
+    --orbit-r: 86px;
+    width: min(252px, 100%);
+    height: 236px;
+  }
+
+  .card-house-orb-aura {
+    width: 170px;
+    height: 170px;
+  }
+
+  .card-house-orb {
+    width: 92px;
+    height: 92px;
+  }
+
+  .card-house-orb-ring {
+    width: 118px;
+    height: 118px;
+  }
+
+  .card-house-orbit {
+    width: 172px;
+    height: 172px;
+  }
+
+  .card-house-orbit .orbit-card {
+    width: 34px;
+    height: 50px;
+  }
+
+  .card-house-orbit .orbit-card i {
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 380px) {
+  .card-house-stage {
+    padding: 12px 10px 40px;
+  }
+
+  .card-house-glass {
+    padding: 14px 12px;
+  }
+
+  .card-house-orb-stage {
+    --orbit-r: 76px;
+    width: min(226px, 100%);
+    height: 210px;
+  }
+
+  .card-house-orb {
+    width: 82px;
+    height: 82px;
+  }
+
+  .card-house-orb-ring {
+    width: 106px;
+    height: 106px;
+  }
+
+  .card-house-orbit {
+    width: 152px;
+    height: 152px;
+  }
+
+  .card-house-orbit .orbit-card {
+    width: 30px;
+    height: 44px;
+  }
+
+  .is-card-house-active .card-house-meaning-box {
+    padding: 14px 12px !important;
+  }
+}
+
+/* ========================================================
+   Birth Chart Hall (命盤探索館・紫微斗數與人類圖) — 滿版紫金星空
+   ======================================================== */
+body.is-birth-chart-open {
+  overflow: hidden !important;
+}
+
+body.is-birth-chart-open .market-ro-hud,
+body.is-birth-chart-open .app-version-badge,
+body.is-birth-chart-open .hud-top {
+  display: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
+.market-panel-wrap.is-birth-chart-active {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 220 !important;
+  width: 100% !important;
+  height: 100% !important;
+  padding: 0 !important;
+  display: block !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  background:
+    linear-gradient(180deg, rgba(16, 9, 34, 0.34) 0%, rgba(16, 9, 36, 0.62) 55%, rgba(12, 7, 26, 0.84) 100%),
+    url('../../assets/ziwei-hall-background-desktop.jpg') center top / cover no-repeat fixed,
+    #120924 !important;
+}
+
+.market-panel-wrap.is-birth-chart-active .market-panel.is-birth-chart-venue {
+  width: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  min-height: 100% !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+  color: #f9eed7;
+}
+
+.market-panel-wrap.is-birth-chart-active .ro-dialog-bar {
+  display: none !important;
+}
+
+.market-panel-wrap.is-birth-chart-active .ro-dialog-body {
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  overflow: visible !important;
+  max-height: none !important;
+}
+
+.ziwei-hall-stage {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 16px clamp(14px, 3.5vw, 32px) 52px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.ziwei-hall-topbar {
+  position: relative;
+  z-index: 12;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.ziwei-hall-close-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 20px;
+  border: 1px solid rgba(242, 204, 130, 0.78);
+  border-radius: 999px;
+  background: rgba(20, 12, 44, 0.92);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #fce4aa;
+  font: 700 14px var(--sans);
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(4, 1, 16, 0.7);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.ziwei-hall-close-btn:hover,
+.ziwei-hall-close-btn:focus-visible {
+  border-color: #ffe8b0;
+  background: rgba(58, 34, 106, 0.96);
+  color: #fff6da;
+  outline: 2px solid rgba(255, 226, 150, 0.6);
+  outline-offset: 2px;
+}
+
+.ziwei-hall-hero {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 10px;
+  border-radius: 20px;
+  background: radial-gradient(ellipse at center, rgba(16, 9, 36, 0.72) 0%, rgba(16, 9, 36, 0) 76%);
+}
+
+.ziwei-hall-emblem {
+  font-size: 24px;
+  line-height: 1;
+  color: #fbe097;
+  text-shadow: 0 0 18px rgba(250, 220, 138, 0.9);
+}
+
+.ziwei-hall-title {
+  margin: 0 !important;
+  font-family: var(--serif) !important;
+  font-size: clamp(34px, 5.4vw, 54px) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.14em;
+  line-height: 1.12;
+  color: #fce29f !important;
+  text-shadow: 0 4px 22px rgba(8, 2, 22, 0.95), 0 0 28px rgba(242, 198, 108, 0.46);
+}
+
+.ziwei-hall-subtitle {
+  margin: 0 !important;
+  color: #f4dfb1 !important;
+  font-size: clamp(14.5px, 2.2vw, 18px);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-shadow: 0 2px 12px rgba(6, 2, 18, 0.95);
+}
+
+.ziwei-hall-lead {
+  margin: 4px 0 0 !important;
+  max-width: 660px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: #e4d8f4 !important;
+  text-shadow: 0 1px 8px rgba(8, 3, 20, 0.9);
+}
+
+.ziwei-hall-glass {
+  box-sizing: border-box;
+  width: 100%;
+  padding: clamp(18px, 3vw, 28px);
+  border-radius: 22px;
+  border: 1.5px solid rgba(235, 196, 120, 0.56);
+  background: linear-gradient(180deg, rgba(24, 15, 50, 0.88) 0%, rgba(14, 9, 34, 0.93) 100%);
+  box-shadow: 0 22px 58px rgba(4, 1, 16, 0.72), inset 0 0 0 1px rgba(255, 228, 162, 0.14);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.is-birth-chart-active .ziwei-hall-tabs {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px !important;
+  margin: 0 !important;
+  padding: 6px !important;
+  border-radius: 16px !important;
+  border: 1px solid rgba(226, 188, 114, 0.38) !important;
+  background: rgba(12, 7, 28, 0.8) !important;
+}
+
+.is-birth-chart-active .ziwei-hall-tab {
+  min-height: 48px;
+  padding: 10px 14px !important;
+  border-radius: 12px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: #d6c5ea !important;
+  font: 700 16px var(--serif) !important;
+  letter-spacing: 0.08em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  box-shadow: none !important;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.is-birth-chart-active .ziwei-hall-tab:hover,
+.is-birth-chart-active .ziwei-hall-tab:focus-visible {
+  color: #fff3d6 !important;
+  background: rgba(54, 33, 98, 0.58) !important;
+  outline: 2px solid rgba(248, 214, 136, 0.45);
+  outline-offset: 2px;
+}
+
+.is-birth-chart-active .ziwei-hall-tab.active {
+  border-color: #f4cf7e !important;
+  background: linear-gradient(180deg, rgba(88, 54, 152, 0.95), rgba(52, 30, 100, 0.96)) !important;
+  color: #fff5d8 !important;
+  box-shadow: 0 4px 16px rgba(8, 3, 24, 0.55), 0 0 16px rgba(242, 198, 108, 0.28) !important;
+}
+
+.ziwei-panel-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ziwei-intro-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ziwei-intro-bar h3 {
+  margin: 0 !important;
+  color: #f8da94 !important;
+  font: 700 20px var(--serif) !important;
+  letter-spacing: 0.08em;
+}
+
+.is-birth-chart-active .ziwei-privacy {
+  margin: 0 !important;
+  color: #dcd0ee !important;
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+.is-birth-chart-active .ziwei-form,
+.is-birth-chart-active .hd-form {
+  display: grid;
+  gap: 14px;
+  margin: 0 !important;
+  padding: clamp(14px, 2.6vw, 22px);
+  border-radius: 16px;
+  border: 1px solid rgba(226, 188, 114, 0.36);
+  background: rgba(13, 8, 30, 0.72);
+}
+
+.is-birth-chart-active .ziwei-form label,
+.is-birth-chart-active .hd-form label {
+  display: grid;
+  gap: 7px;
+  color: #f4e4c2 !important;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ziwei-field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.ziwei-field-label i {
+  font-style: normal;
+  color: #f6d382;
+  font-size: 15px;
+}
+
+.is-birth-chart-active .ziwei-form input,
+.is-birth-chart-active .ziwei-form select,
+.is-birth-chart-active .hd-form input,
+.is-birth-chart-active .hd-form select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 13px;
+  border: 1px solid rgba(226, 188, 114, 0.45) !important;
+  border-radius: 11px !important;
+  background: rgba(20, 13, 44, 0.92) !important;
+  color: #fff6e6 !important;
+  font: 500 15px var(--sans);
+  color-scheme: dark;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.is-birth-chart-active .ziwei-form input:focus,
+.is-birth-chart-active .ziwei-form select:focus,
+.is-birth-chart-active .hd-form input:focus,
+.is-birth-chart-active .hd-form select:focus {
+  outline: none;
+  border-color: #fae09b !important;
+  box-shadow: 0 0 0 3px rgba(246, 211, 129, 0.24) !important;
+}
+
+.is-birth-chart-active .ziwei-form select option {
+  background: #1a1138;
+  color: #fff6e6;
+}
+
+.is-birth-chart-active .ziwei-check {
+  display: flex !important;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(40, 26, 78, 0.48);
+  border: 1px solid rgba(214, 182, 126, 0.24);
+  font-weight: 500 !important;
+  font-size: 13.5px !important;
+  color: #e6daf4 !important;
+  cursor: pointer;
+}
+
+.is-birth-chart-active .ziwei-check input[type="checkbox"] {
+  width: 18px !important;
+  height: 18px !important;
+  min-height: 0 !important;
+  flex: none;
+  accent-color: #f3c86f;
+}
+
+.ziwei-form-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.is-birth-chart-active .ziwei-submit-btn,
+.is-birth-chart-active .hd-form button[type="submit"] {
+  min-height: 52px;
+  padding: 12px 24px !important;
+  border-radius: 14px !important;
+  border: 1.5px solid #ffe9ad !important;
+  background: linear-gradient(180deg, #fae09b 0%, #cf9a3c 100%) !important;
+  color: #251510 !important;
+  font: 700 18px var(--serif) !important;
+  letter-spacing: 0.1em;
+  box-shadow: 0 8px 22px rgba(10, 4, 26, 0.55), 0 0 18px rgba(244, 200, 110, 0.34) !important;
+  cursor: pointer;
+}
+
+.is-birth-chart-active .ziwei-reset-btn {
+  min-height: 52px;
+  padding: 12px 18px !important;
+  border-radius: 14px !important;
+  border: 1px solid rgba(235, 198, 126, 0.56) !important;
+  background: rgba(32, 20, 62, 0.88) !important;
+  color: #fae1a4 !important;
+  font: 700 15px var(--sans) !important;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.is-birth-chart-active .ziwei-reset-btn:hover,
+.is-birth-chart-active .ziwei-reset-btn:focus-visible {
+  border-color: #ffe8b0 !important;
+  background: rgba(56, 35, 102, 0.94) !important;
+}
+
+.is-birth-chart-active .ziwei-result,
+.is-birth-chart-active .ro-hd-result {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 !important;
+  padding: clamp(16px, 2.8vw, 24px) !important;
+  border-radius: 18px !important;
+  border: 1px solid rgba(235, 198, 126, 0.48) !important;
+  background: rgba(13, 8, 30, 0.82) !important;
+  color: #f7eedc !important;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.is-birth-chart-active .ziwei-summary {
+  margin-top: 0 !important;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(226, 188, 114, 0.28);
+}
+
+.is-birth-chart-active .ziwei-summary b {
+  display: block;
+  color: #fce29f !important;
+  font: 700 22px var(--serif) !important;
+}
+
+.ziwei-summary-sub {
+  display: block;
+  margin-top: 4px;
+  color: #ddd0ee;
+  font-size: 13.5px;
+}
+
+.ziwei-engine-badge {
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(246, 211, 129, 0.45);
+  background: rgba(66, 42, 118, 0.56);
+  color: #fae1a4 !important;
+  font-size: 12.5px !important;
+}
+
+.ziwei-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ziwei-meta-item {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(226, 188, 114, 0.28);
+  background: rgba(34, 21, 66, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ziwei-meta-item small {
+  color: #cbbbe0;
+  font-size: 12px;
+}
+
+.ziwei-meta-item b {
+  color: #fff3d6;
+  font-size: 14.5px;
+  line-height: 1.4;
+}
+
+.is-birth-chart-active .ziwei-grid {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px !important;
+  margin: 4px 0 !important;
+}
+
+.is-birth-chart-active .ziwei-palace {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 112px;
+  padding: 12px;
+  border-radius: 13px;
+  border: 1px solid rgba(226, 188, 114, 0.34);
+  background: linear-gradient(160deg, rgba(44, 28, 84, 0.78), rgba(20, 13, 44, 0.92));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.is-birth-chart-active .ziwei-palace.life {
+  border: 1.5px solid #f7d688;
+  background: linear-gradient(160deg, rgba(84, 52, 146, 0.88), rgba(38, 22, 76, 0.95));
+  box-shadow: 0 0 18px rgba(244, 200, 110, 0.26);
+}
+
+.ziwei-palace-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  border-bottom: 1px solid rgba(226, 188, 114, 0.2);
+  padding-bottom: 5px;
+}
+
+.is-birth-chart-active .ziwei-palace b {
+  color: #fce29f !important;
+  font-size: 15px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.is-birth-chart-active .ziwei-body-tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(250, 224, 155, 0.24) !important;
+  border: 1px solid rgba(250, 224, 155, 0.68) !important;
+  color: #fff4cc !important;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.is-birth-chart-active .ziwei-palace small {
+  color: #d7c3f0 !important;
+  font-size: 12px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ziwei-major-stars {
+  color: #fff6e2 !important;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.ziwei-minor-stars {
+  color: #d4c6e8 !important;
+  font-size: 12.5px;
+  line-height: 1.45;
+  font-style: normal;
+  overflow-wrap: anywhere;
+}
+
+.is-birth-chart-active .ziwei-reflection {
+  margin: 0 !important;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border-left: 3px solid #f7d688;
+  background: rgba(247, 214, 136, 0.1);
+  color: #fff2d4 !important;
+  font-size: 14.5px;
+  line-height: 1.7;
+}
+
+.is-birth-chart-active .ziwei-transformations {
+  margin: 0 !important;
+  color: #e6daf4 !important;
+  font-size: 14px;
+}
+
+.is-birth-chart-active .ziwei-transformations b {
+  color: #f8da94;
+}
+
+.ziwei-result-actions {
+  gap: 10px;
+}
+
+.is-birth-chart-active .ziwei-result-actions .btn.primary,
+.is-birth-chart-active .ro-hd-result .btn.primary {
+  border: 1px solid #f4cf7e !important;
+  background: linear-gradient(180deg, #fae09b 0%, #cf9a3c 100%) !important;
+  color: #251510 !important;
+  font-weight: 700 !important;
+}
+
+.is-birth-chart-active .ziwei-ghost-btn,
+.is-birth-chart-active .ro-hd-result .btn:not(.primary) {
+  border: 1px solid rgba(235, 198, 126, 0.5) !important;
+  background: rgba(40, 24, 76, 0.85) !important;
+  color: #fae1a4 !important;
+}
+
+.is-birth-chart-active .ziwei-storage {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 !important;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(226, 188, 114, 0.34);
+  background: rgba(18, 11, 38, 0.82);
+  color: #e6daf4 !important;
+  flex-wrap: wrap;
+}
+
+.is-birth-chart-active .ziwei-clear-btn {
+  border: 1px solid rgba(235, 198, 126, 0.5) !important;
+  background: rgba(45, 27, 82, 0.82) !important;
+  color: #f7dc9b !important;
+}
+
+.is-birth-chart-active .ziwei-clear-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.is-birth-chart-active .ziwei-disclaimer {
+  margin: 0 !important;
+  color: rgba(232, 220, 246, 0.78) !important;
+  font-size: 12.5px;
+}
+
+/* Harmonize Human Design tab readability on dark starry canvas */
+.is-birth-chart-active .ro-hd-card,
+.is-birth-chart-active .ro-hd-section,
+.is-birth-chart-active .ro-planets-details {
+  background: rgba(32, 20, 62, 0.72) !important;
+  border-color: rgba(226, 188, 114, 0.34) !important;
+  color: #f4ead6 !important;
+}
+
+.is-birth-chart-active .ro-hd-label,
+.is-birth-chart-active .ro-hd-section h4,
+.is-birth-chart-active .ro-planets-details summary {
+  color: #f8da94 !important;
+}
+
+.is-birth-chart-active .ro-hd-val,
+.is-birth-chart-active .ro-center-pill b,
+.is-birth-chart-active .ro-planet-col h5,
+.is-birth-chart-active .ro-planet-col li {
+  color: #fff4dc !important;
+}
+
+.is-birth-chart-active .ro-center-pill {
+  background: rgba(18, 11, 38, 0.82) !important;
+  border-color: rgba(214, 182, 126, 0.32) !important;
+}
+
+.is-birth-chart-active .ro-center-pill small,
+.is-birth-chart-active .ro-subtext,
+.is-birth-chart-active .channel-centers {
+  color: #d6c8eb !important;
+}
+
+.ziwei-hall-footer {
+  justify-content: center;
+  margin-top: 2px;
+}
+
+.ziwei-hall-return-btn {
+  min-width: 180px;
+  min-height: 46px;
+  padding: 10px 30px !important;
+  border-radius: 999px !important;
+  border: 1px solid #f4cf7e !important;
+  background: linear-gradient(180deg, #fae09b 0%, #cf9a3c 100%) !important;
+  color: #251510 !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.08em;
+}
+
+@media (max-width: 767px) {
+  .market-panel-wrap.is-birth-chart-active {
+    background:
+      linear-gradient(180deg, rgba(16, 9, 34, 0.28) 0%, rgba(16, 9, 36, 0.56) 42%, rgba(12, 7, 26, 0.86) 100%),
+      url('../../assets/ziwei-hall-background-mobile.jpg') center top / cover no-repeat fixed,
+      #120924 !important;
+  }
+
+  .ziwei-hall-stage {
+    padding: 14px 12px 44px;
+    gap: 14px;
+  }
+
+  .ziwei-meta-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .is-birth-chart-active .ziwei-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .is-birth-chart-active .ziwei-hall-tab {
+    min-height: 46px;
+    padding: 8px 6px !important;
+    font-size: clamp(13px, 3.6vw, 15px) !important;
+    gap: 5px;
+    white-space: nowrap;
+    letter-spacing: 0.03em;
+  }
+
+  .is-birth-chart-active .ziwei-form-grid,
+  .ziwei-form-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 380px) {
+  .ziwei-hall-stage {
+    padding: 12px 10px 40px;
+  }
+
+  .ziwei-hall-glass {
+    padding: 14px 12px;
+  }
+
+  .is-birth-chart-active .ziwei-palace {
+    padding: 9px 8px;
+  }
+}
+
+.card-ritual-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  pointer-events: none;
+  background: radial-gradient(circle at center, rgba(50, 23, 92, .97), rgba(12, 6, 30, .97) 75%);
+  color: #ffe3a0;
+  text-align: center;
+}
+
+.card-house-stage.is-ritual-running .card-house-topbar {
+  z-index: 2001;
+}
+
+.card-ritual-center {
+  position: relative;
+  width: min(80vw, 380px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+}
+
+.card-ritual-ball {
+  position: relative;
+  overflow: hidden;
+  width: 42%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2.5px solid #f7d992;
+  color: #fff0ae;
+  background:
+    radial-gradient(circle at 36% 28%, rgba(255, 246, 224, 0.76) 0%, rgba(210, 176, 255, 0.58) 18%, rgba(110, 68, 204, 0.5) 42%, transparent 66%),
+    radial-gradient(circle at 68% 72%, rgba(248, 204, 116, 0.42) 0%, rgba(92, 118, 238, 0.3) 42%, transparent 70%),
+    radial-gradient(circle at 50% 52%, #3a2174 0%, #1f144b 54%, #100a2c 85%, #09051b 100%);
+  box-shadow:
+    0 0 0 6px rgba(182, 136, 255, 0.16),
+    0 0 64px rgba(178, 126, 255, 0.76),
+    0 0 28px rgba(255, 224, 148, 0.58),
+    inset -14px -16px 28px rgba(10, 4, 28, 0.8),
+    inset 10px 10px 24px rgba(235, 212, 255, 0.42);
+  animation: card-ritual-pulse 1.2s ease-in-out infinite alternate;
+}
+
+.card-ritual-orbit {
+  position: absolute;
+  inset: 10%;
+  border: 1.5px dashed rgba(246, 213, 142, 0.62);
+  border-radius: 50%;
+  box-shadow: 0 0 24px rgba(246, 211, 129, 0.24), inset 0 0 20px rgba(164, 114, 255, 0.2);
+  animation: card-ritual-spin 2.2s linear infinite;
+}
+
+.card-ritual-card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 19%;
+  height: 28%;
+  display: grid;
+  place-items: center;
+  border: 2px solid #fff2ba;
+  border-radius: 9px;
+  color: #fff3bd;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 224, 142, 0.28) 0%, rgba(146, 94, 240, 0.18) 54%, transparent 78%),
+    linear-gradient(155deg, #42267c 0%, #21154c 54%, #110a2c 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 238, 184, 0.45),
+    inset 0 0 12px rgba(255, 224, 138, 0.28),
+    0 6px 20px rgba(4, 1, 16, 0.8),
+    0 0 18px rgba(255, 222, 134, 0.75),
+    0 0 28px rgba(182, 126, 255, 0.45);
+  overflow: hidden;
+  transform: translate(-50%, -50%) rotate(calc(var(--i) * 72deg)) translateY(-165%);
+}
+
+.card-ritual-card .tarot-card-svg {
+  filter: drop-shadow(0 0 6px rgba(255, 232, 156, 0.92));
+}
+
+.card-ritual-overlay strong {
+  font-size: clamp(22px, 5vw, 30px);
+  letter-spacing: .1em;
+}
+
+.card-ritual-overlay>span {
+  color: #e7d9f0;
+  font-size: 15px;
+}
+
+@keyframes card-ritual-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes card-ritual-pulse {
+  to {
+    transform: scale(1.10);
+    filter: brightness(1.2);
+  }
+}
+
+/* ========================================================
+   Ziwei v3.75.40 — 明確輸入、傳統環繞中宮／卡片雙視圖、已儲存命盤管理
+   ======================================================== */
+.ziwei-intro-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.is-birth-chart-active .ziwei-demo-btn {
+  border: 1px solid rgba(246, 211, 129, 0.65) !important;
+  background: rgba(56, 34, 102, 0.85) !important;
+  color: #fce29f !important;
+  font-weight: 600 !important;
+}
+
+.is-birth-chart-active .ziwei-demo-btn:hover,
+.is-birth-chart-active .ziwei-demo-btn:focus-visible {
+  border-color: #fff0be !important;
+  background: rgba(82, 50, 148, 0.95) !important;
+}
+
+.ziwei-time-notice {
+  margin: 2px 0 0 !important;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(226, 188, 114, 0.34);
+  background: rgba(34, 21, 68, 0.62);
+  color: #e6daf4 !important;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.ziwei-time-notice b {
+  color: #fae1a4;
+}
+
+.ziwei-demo-banner {
+  margin: 0 !important;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1.5px solid #f5c96e;
+  background: rgba(110, 72, 18, 0.42);
+  color: #fff2cb !important;
+  font-size: 13.5px;
+  line-height: 1.6;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ziwei-demo-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.is-birth-chart-active .ziwei-demo-clear-btn {
+  border: 1px solid rgba(255, 210, 140, 0.72) !important;
+  background: rgba(44, 26, 80, 0.9) !important;
+  color: #fff2c8 !important;
+  font-weight: 700 !important;
+}
+
+.is-birth-chart-active .ziwei-demo-confirm-btn {
+  border: 1px solid #f7d688 !important;
+  background: linear-gradient(180deg, #fae09b 0%, #cf9a3c 100%) !important;
+  color: #251510 !important;
+  font-weight: 700 !important;
+}
+
+.ziwei-demo-tag {
+  display: inline-block;
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid #f5c96e;
+  background: rgba(140, 92, 22, 0.45);
+  color: #fff2c6;
+  vertical-align: middle;
+}
+
+.ziwei-adopted-bar {
+  padding: 12px 14px;
+  border-radius: 13px;
+  border: 1px solid rgba(226, 188, 114, 0.34);
+  background: rgba(28, 18, 58, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ziwei-adopted-bar p {
+  margin: 0 !important;
+  color: #efe4fa !important;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.ziwei-adopted-bar b {
+  color: #fae1a4;
+}
+
+.ziwei-boundary-note {
+  color: #d8caec !important;
+  font-size: 12.8px !important;
+}
+
+.ziwei-view-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 13px;
+  border: 1px solid rgba(226, 188, 114, 0.32);
+  background: rgba(22, 14, 48, 0.78);
+}
+
+.ziwei-view-label {
+  color: #f6d892;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.ziwei-view-switch {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ziwei-view-btn {
+  min-height: 38px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(226, 188, 114, 0.38);
+  background: rgba(34, 21, 66, 0.75);
+  color: #dfd1f0;
+  font: 600 13.5px var(--sans);
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.ziwei-view-btn.is-active {
+  border-color: #f6d486;
+  background: linear-gradient(180deg, rgba(92, 56, 158, 0.95), rgba(52, 30, 100, 0.96));
+  color: #fff5d8;
+  box-shadow: 0 0 14px rgba(242, 198, 108, 0.3);
+}
+
+.ziwei-ring-hint {
+  font-size: 13px;
+  line-height: 1.55;
+  color: #fce5aa;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(246, 211, 129, 0.42);
+  background: rgba(54, 32, 98, 0.56);
+}
+
+.ziwei-ring-scroll {
+  width: 100%;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ziwei-ring-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(150px, 1fr));
+  grid-template-rows: repeat(4, minmax(126px, auto));
+  gap: 8px;
+  min-width: 640px;
+}
+
+.ziwei-ring-grid .branch-巳 {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.ziwei-ring-grid .branch-午 {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.ziwei-ring-grid .branch-未 {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.ziwei-ring-grid .branch-申 {
+  grid-column: 4;
+  grid-row: 1;
+}
+
+.ziwei-ring-grid .branch-酉 {
+  grid-column: 4;
+  grid-row: 2;
+}
+
+.ziwei-ring-grid .branch-戌 {
+  grid-column: 4;
+  grid-row: 3;
+}
+
+.ziwei-ring-grid .branch-亥 {
+  grid-column: 4;
+  grid-row: 4;
+}
+
+.ziwei-ring-grid .branch-子 {
+  grid-column: 3;
+  grid-row: 4;
+}
+
+.ziwei-ring-grid .branch-丑 {
+  grid-column: 2;
+  grid-row: 4;
+}
+
+.ziwei-ring-grid .branch-寅 {
+  grid-column: 1;
+  grid-row: 4;
+}
+
+.ziwei-ring-grid .branch-卯 {
+  grid-column: 1;
+  grid-row: 3;
+}
+
+.ziwei-ring-grid .branch-辰 {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.ziwei-ring-center {
+  grid-column: 2 / 4;
+  grid-row: 2 / 4;
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(242, 202, 122, 0.55);
+  background: radial-gradient(circle at 50% 25%, rgba(56, 34, 104, 0.85), rgba(18, 11, 40, 0.94));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+
+.ziwei-center-badge {
+  align-self: flex-start;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(246, 211, 129, 0.5);
+  background: rgba(82, 50, 146, 0.6);
+  color: #fce29f;
+}
+
+.ziwei-ring-center h4 {
+  margin: 0 !important;
+  color: #fff2ce !important;
+  font: 700 20px var(--serif) !important;
+}
+
+.ziwei-center-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.ziwei-center-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  line-height: 1.45;
+}
+
+.ziwei-center-list span {
+  color: #cbbbe0;
+}
+
+.ziwei-center-list b {
+  color: #fff5dc;
+}
+
+.ziwei-center-four {
+  margin: 2px 0 0 !important;
+  padding-top: 6px;
+  border-top: 1px solid rgba(226, 188, 114, 0.25);
+  font-size: 12.8px;
+  color: #f3e4c2 !important;
+  line-height: 1.5;
+}
+
+.ziwei-center-note {
+  color: #b9a7d4;
+  font-size: 11.5px;
+}
+
+.is-birth-chart-active .ziwei-life-tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(247, 214, 136, 0.28) !important;
+  border: 1px solid #f7d688 !important;
+  color: #fff6d6 !important;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ziwei-palace-mutagens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.is-birth-chart-active .ziwei-mutagen-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(250, 220, 142, 0.72) !important;
+  background: rgba(94, 56, 162, 0.85) !important;
+  color: #fff5cc !important;
+}
+
+.ziwei-glossary {
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(226, 188, 114, 0.32);
+  background: rgba(22, 14, 46, 0.75);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ziwei-glossary h4 {
+  margin: 0 !important;
+  color: #f8da94 !important;
+  font: 700 16px var(--serif) !important;
+}
+
+.ziwei-glossary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.ziwei-glossary-grid div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ziwei-glossary-grid b {
+  color: #fce29f;
+}
+
+.ziwei-glossary-grid span {
+  color: #ddd0ee;
+}
+
+.ziwei-storage-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ziwei-storage-note {
+  display: block;
+  margin-top: 4px;
+  color: #cbbbe0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ziwei-storage-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.is-birth-chart-active .ziwei-danger-btn {
+  border: 1px solid #ff9c9c !important;
+  background: rgba(148, 36, 48, 0.9) !important;
+  color: #fff0f0 !important;
+  font-weight: 700 !important;
+}
+
+.ziwei-saved-list {
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(226, 188, 114, 0.36);
+  background: rgba(14, 9, 32, 0.88);
+}
+
+.ziwei-saved-empty {
+  margin: 0 !important;
+  color: #cbbbe0 !important;
+  font-size: 13.5px;
+  text-align: center;
+  padding: 8px;
+}
+
+.ziwei-saved-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ziwei-saved-item {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(226, 188, 114, 0.3);
+  background: rgba(30, 19, 62, 0.78);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ziwei-saved-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ziwei-saved-info b {
+  color: #fce29f;
+  font-size: 15px;
+}
+
+.ziwei-saved-info small {
+  color: #bfaee0;
+  font-size: 12px;
+}
+
+.ziwei-saved-info span {
+  color: #ebe0f8;
+  font-size: 13px;
+}
+
+.ziwei-saved-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 767px) {
+  .ziwei-glossary-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ========================================================
+   Ziwei v3.75.43 — 桌機版畫面比例與文字可讀性深度優化 (min-width: 768px)
+   ======================================================== */
+@media (min-width: 768px) {
+  .ziwei-hall-stage {
+    width: min(78vw, 1480px);
+    max-width: 1480px;
+    margin: 0 auto;
+    padding: 24px clamp(16px, 2vw, 28px) 68px;
+    gap: 26px;
+  }
+
+  .ziwei-hall-close-btn {
+    min-height: 48px;
+    padding: 0 26px;
+    font-size: 16px;
+  }
+
+  .ziwei-hall-hero {
+    gap: 12px;
+    padding: 10px 22px 14px;
+  }
+
+  .ziwei-hall-emblem {
+    font-size: 30px;
+  }
+
+  .ziwei-hall-title {
+    font-size: clamp(44px, 4.6vw, 64px) !important;
+  }
+
+  .ziwei-hall-subtitle {
+    font-size: clamp(17px, 1.9vw, 22px);
+  }
+
+  .ziwei-hall-lead {
+    max-width: 880px;
+    margin: 6px auto 0 !important;
+    font-size: 16.5px;
+    line-height: 1.75;
+  }
+
+  .ziwei-hall-glass {
+    padding: clamp(26px, 2.8vw, 38px) clamp(24px, 2.6vw, 36px);
+    border-radius: 26px;
+    gap: 26px;
+  }
+
+  .is-birth-chart-active .ziwei-hall-tabs {
+    padding: 8px !important;
+    gap: 12px !important;
+  }
+
+  .is-birth-chart-active .ziwei-hall-tab {
+    min-height: 58px;
+    padding: 14px 20px !important;
+    font-size: 19px !important;
+  }
+
+  .ziwei-panel-inner {
+    gap: 22px;
+  }
+
+  .ziwei-intro-bar {
+    gap: 12px;
+  }
+
+  .ziwei-intro-bar h3 {
+    font-size: 25px !important;
+  }
+
+  .is-birth-chart-active .ziwei-demo-btn {
+    min-height: 46px;
+    padding: 10px 20px !important;
+    font-size: 16px !important;
+  }
+
+  .is-birth-chart-active .ziwei-privacy {
+    font-size: 16.5px;
+    line-height: 1.8;
+  }
+
+  .ziwei-time-notice {
+    padding: 16px 20px;
+    font-size: 16px;
+    line-height: 1.8;
+    background: rgba(30, 18, 62, 0.82);
+    border-color: rgba(235, 198, 126, 0.48);
+  }
+
+  .ziwei-demo-banner {
+    padding: 16px 20px;
+    font-size: 16px;
+    line-height: 1.75;
+    gap: 14px;
+  }
+
+  .ziwei-demo-banner-actions .btn.small {
+    min-height: 44px;
+    padding: 10px 18px;
+    font-size: 15.5px;
+  }
+
+  .is-birth-chart-active .ziwei-form,
+  .is-birth-chart-active .hd-form {
+    gap: 20px;
+    padding: clamp(24px, 2.6vw, 36px);
+    border-radius: 20px;
+    background: rgba(13, 8, 30, 0.85);
+  }
+
+  .is-birth-chart-active .ziwei-form-grid {
+    gap: 20px;
+  }
+
+  .is-birth-chart-active .ziwei-form label,
+  .is-birth-chart-active .hd-form label {
+    gap: 10px;
+    font-size: 17.5px;
+  }
+
+  .ziwei-field-label i {
+    font-size: 18.5px;
+  }
+
+  .is-birth-chart-active .ziwei-form input,
+  .is-birth-chart-active .ziwei-form select,
+  .is-birth-chart-active .hd-form input,
+  .is-birth-chart-active .hd-form select {
+    min-height: 56px;
+    padding: 14px 18px;
+    font-size: 18px;
+    border-radius: 13px !important;
+  }
+
+  .is-birth-chart-active .ziwei-check {
+    padding: 13px 18px;
+    font-size: 16.5px !important;
+    gap: 14px;
+    border-radius: 12px;
+  }
+
+  .is-birth-chart-active .ziwei-check input[type="checkbox"] {
+    width: 22px !important;
+    height: 22px !important;
+  }
+
+  .ziwei-form-actions {
+    gap: 18px;
+    margin-top: 8px;
+  }
+
+  .is-birth-chart-active .ziwei-submit-btn,
+  .is-birth-chart-active .hd-form button[type="submit"] {
+    min-height: 62px;
+    padding: 16px 32px !important;
+    font-size: 21px !important;
+  }
+
+  .is-birth-chart-active .ziwei-reset-btn {
+    min-height: 62px;
+    padding: 16px 24px !important;
+    font-size: 18px !important;
+  }
+
+  .is-birth-chart-active .ziwei-error,
+  .is-birth-chart-active .ziwei-warning {
+    padding: 15px 20px;
+    font-size: 16.5px;
+  }
+
+  /* 桌機版命盤結果區放大與可讀性深度優化 */
+  .is-birth-chart-active .ziwei-result,
+  .is-birth-chart-active .ro-hd-result {
+    padding: clamp(26px, 2.8vw, 38px) !important;
+    gap: 20px;
+    background: rgba(13, 8, 30, 0.9) !important;
+  }
+
+  .is-birth-chart-active .ziwei-summary b {
+    font-size: 27px !important;
+  }
+
+  .ziwei-summary-sub {
+    font-size: 16.5px;
+    margin-top: 6px;
+  }
+
+  .ziwei-demo-tag {
+    font-size: 14px;
+    padding: 4px 12px;
+  }
+
+  .ziwei-engine-badge {
+    padding: 7px 16px;
+    font-size: 15px !important;
+  }
+
+  .ziwei-adopted-bar {
+    padding: 16px 20px;
+    gap: 10px;
+  }
+
+  .ziwei-adopted-bar p {
+    font-size: 16.5px;
+    line-height: 1.75;
+  }
+
+  .ziwei-boundary-note {
+    font-size: 15px !important;
+  }
+
+  .ziwei-meta-grid {
+    gap: 16px;
+  }
+
+  .ziwei-meta-item {
+    padding: 16px 18px;
+    gap: 6px;
+  }
+
+  .ziwei-meta-item small {
+    font-size: 14.5px;
+  }
+
+  .ziwei-meta-item b {
+    font-size: 18.5px;
+  }
+
+  .ziwei-view-bar {
+    padding: 14px 18px;
+  }
+
+  .ziwei-view-label {
+    font-size: 17.5px;
+  }
+
+  .ziwei-view-btn {
+    min-height: 48px;
+    padding: 10px 20px;
+    font-size: 16px;
+  }
+
+  .ziwei-ring-hint {
+    font-size: 15.5px;
+    padding: 12px 18px;
+  }
+
+  .ziwei-ring-grid {
+    grid-template-columns: repeat(4, minmax(200px, 1fr));
+    grid-template-rows: repeat(4, minmax(160px, auto));
+    gap: 14px;
+  }
+
+  .is-birth-chart-active .ziwei-grid {
+    gap: 16px !important;
+  }
+
+  .is-birth-chart-active .ziwei-palace {
+    min-height: 155px;
+    padding: 16px 18px;
+    gap: 9px;
+  }
+
+  .ziwei-palace-head {
+    padding-bottom: 8px;
+  }
+
+  .is-birth-chart-active .ziwei-palace b {
+    font-size: 19px;
+    gap: 7px;
+  }
+
+  .is-birth-chart-active .ziwei-life-tag,
+  .is-birth-chart-active .ziwei-body-tag {
+    font-size: 13.5px;
+    padding: 3px 10px;
+  }
+
+  .is-birth-chart-active .ziwei-palace small {
+    font-size: 14.5px;
+    padding: 3px 10px;
+  }
+
+  .ziwei-major-stars {
+    font-size: 19px;
+    line-height: 1.5;
+  }
+
+  .is-birth-chart-active .ziwei-palace em,
+  .is-birth-chart-active .ziwei-minor-stars {
+    font-size: 15.5px !important;
+    line-height: 1.55;
+  }
+
+  .is-birth-chart-active .ziwei-mutagen-pill {
+    font-size: 13.5px;
+    padding: 4px 11px;
+  }
+
+  .ziwei-ring-center {
+    padding: 24px 28px;
+    gap: 12px;
+  }
+
+  .ziwei-center-badge {
+    font-size: 14px;
+    padding: 4px 13px;
+  }
+
+  .ziwei-ring-center h4 {
+    font-size: 26px !important;
+  }
+
+  .ziwei-center-list {
+    gap: 7px;
+    font-size: 16.5px;
+  }
+
+  .ziwei-center-four {
+    padding-top: 10px;
+    font-size: 16px;
+    line-height: 1.65;
+  }
+
+  .ziwei-center-note {
+    font-size: 14px;
+  }
+
+  .is-birth-chart-active .ziwei-reflection {
+    padding: 16px 20px;
+    font-size: 17px;
+    line-height: 1.8;
+  }
+
+  .is-birth-chart-active .ziwei-transformations {
+    font-size: 17px;
+  }
+
+  .ziwei-glossary {
+    padding: 20px 24px;
+    gap: 14px;
+  }
+
+  .ziwei-glossary h4 {
+    font-size: 20px !important;
+  }
+
+  .ziwei-glossary-grid {
+    gap: 14px 24px;
+    font-size: 16px;
+    line-height: 1.7;
+  }
+
+  .ziwei-result-actions .btn {
+    min-height: 50px;
+    padding: 12px 24px;
+    font-size: 17px;
+  }
+
+  .is-birth-chart-active .ziwei-storage {
+    padding: 20px 24px;
+    font-size: 16.5px;
+  }
+
+  .ziwei-storage-note {
+    font-size: 14.5px;
+    margin-top: 6px;
+  }
+
+  .ziwei-storage-btns .btn.small {
+    min-height: 44px;
+    padding: 10px 18px;
+    font-size: 15.5px;
+  }
+
+  .ziwei-saved-list {
+    padding: 20px;
+  }
+
+  .ziwei-saved-item {
+    padding: 16px 20px;
+  }
+
+  .ziwei-saved-info b {
+    font-size: 18.5px;
+  }
+
+  .ziwei-saved-info small {
+    font-size: 14.5px;
+  }
+
+  .ziwei-saved-info span {
+    font-size: 16px;
+  }
+
+  .ziwei-saved-actions .btn.small {
+    min-height: 44px;
+    padding: 10px 18px;
+    font-size: 15.5px;
+  }
+
+  .is-birth-chart-active .ziwei-disclaimer {
+    font-size: 15px;
+  }
+
+  .ziwei-hall-return-btn {
+    min-width: 230px;
+    min-height: 54px;
+    font-size: 18px;
+  }
+
+  /* 人類圖分頁桌機版同步放大 */
+  .is-birth-chart-active .ro-hd-card {
+    padding: 16px 14px;
+  }
+
+  .is-birth-chart-active .ro-hd-label {
+    font-size: 15px;
+  }
+
+  .is-birth-chart-active .ro-hd-val {
+    font-size: 19px;
+  }
+
+  .is-birth-chart-active .ro-hd-section {
+    padding: 18px 20px;
+  }
+
+  .is-birth-chart-active .ro-hd-section h4 {
+    font-size: 17.5px;
+  }
+
+  .is-birth-chart-active .ro-center-pill {
+    padding: 10px 14px;
+    font-size: 15px;
+  }
+
+  .is-birth-chart-active .ro-center-pill small {
+    font-size: 13.5px;
+  }
+
+  .is-birth-chart-active .ro-gate-tag {
+    font-size: 14.5px;
+    padding: 5px 12px;
+  }
+
+  .is-birth-chart-active .ro-planets-details summary {
+    font-size: 16.5px;
+  }
+
+  .is-birth-chart-active .ro-planet-col h5 {
+    font-size: 16px;
+  }
+
+  .is-birth-chart-active .ro-planet-col ul {
+    font-size: 14.5px;
+  }
+}
+
+/* ========================================================
+   Moonlight Meditation Sanctuary (月光靜心所・靈氣療癒)
+   — 滿版月夜湖面、柔和呼吸光圈、寧靜紫金與月光色系
+   ======================================================== */
+body.is-moon-meditation-open {
+  overflow: hidden !important;
+}
+
+body.is-moon-meditation-open .market-ro-hud,
+body.is-moon-meditation-open .app-version-badge,
+body.is-moon-meditation-open .hud-top {
+  display: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
+.market-panel-wrap.is-moon-meditation-active {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 220 !important;
+  width: 100% !important;
+  height: 100% !important;
+  padding: 0 !important;
+  display: block !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  background:
+    radial-gradient(ellipse at 50% 25%, rgba(28, 20, 62, 0.24) 0%, rgba(12, 8, 30, 0.56) 75%),
+    linear-gradient(180deg, rgba(14, 10, 34, 0.26) 0%, rgba(15, 11, 38, 0.52) 55%, rgba(10, 7, 26, 0.78) 100%),
+    url('../../assets/moon-meditation-background-desktop.jpg') center center / cover no-repeat fixed,
+    #110c28 !important;
+}
+
+.market-panel-wrap.is-moon-meditation-active .market-panel.is-moon-meditation-venue {
+  width: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  min-height: 100% !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+  color: #f6efe0;
+}
+
+.market-panel-wrap.is-moon-meditation-active .ro-dialog-bar {
+  display: none !important;
+}
+
+.market-panel-wrap.is-moon-meditation-active .ro-dialog-body {
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  overflow: visible !important;
+  max-height: none !important;
+}
+
+.moon-meditation-stage {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 780px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: max(16px, env(safe-area-inset-top)) clamp(16px, 3vw, 34px) max(52px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  background: linear-gradient(180deg, rgba(15, 10, 36, 0.30) 0%, rgba(16, 11, 40, 0.44) 50%, rgba(12, 8, 28, 0.58) 100%);
+  border-left: 1px solid rgba(214, 198, 250, 0.14);
+  border-right: 1px solid rgba(214, 198, 250, 0.14);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+.moon-meditation-topbar {
+  position: relative;
+  z-index: 12;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.moon-meditation-close-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 22px;
+  border: 1px solid rgba(240, 212, 148, 0.76);
+  border-radius: 999px;
+  background: rgba(18, 12, 42, 0.90);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #fae5b2;
+  font: 700 15px var(--sans);
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(4, 1, 16, 0.65);
+  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.moon-meditation-close-btn:hover,
+.moon-meditation-close-btn:focus-visible {
+  border-color: #ffebb8;
+  background: rgba(54, 34, 98, 0.95);
+  color: #fff8e2;
+  outline: 2px solid rgba(255, 226, 150, 0.55);
+  outline-offset: 2px;
+}
+
+.moon-meditation-hero {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 10px;
+}
+
+.moon-meditation-emblem {
+  color: #f6dc9b;
+  filter: drop-shadow(0 0 14px rgba(246, 220, 155, 0.65));
+  line-height: 1;
+}
+
+.moon-meditation-eyebrow {
+  margin: 0 !important;
+  color: #d4c4f0 !important;
+  font-size: 13.5px !important;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.moon-meditation-title {
+  margin: 0 !important;
+  font-family: var(--serif) !important;
+  font-size: clamp(34px, 5vw, 54px) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.16em;
+  line-height: 1.15;
+  color: #faecc8 !important;
+  text-shadow: 0 4px 22px rgba(6, 2, 20, 0.92), 0 0 28px rgba(245, 214, 144, 0.38);
+}
+
+.moon-meditation-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: min(260px, 75%);
+  margin: 2px 0;
+}
+
+.moon-meditation-divider span {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(244, 216, 154, 0.68), transparent);
+}
+
+.moon-meditation-divider i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f6dc9b;
+  box-shadow: 0 0 10px rgba(246, 220, 155, 0.9);
+}
+
+.moon-meditation-subtitle {
+  margin: 0 !important;
+  color: #f4e2b8 !important;
+  font-family: var(--serif);
+  font-size: clamp(16px, 2.2vw, 20px) !important;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-shadow: 0 2px 12px rgba(6, 2, 18, 0.95);
+}
+
+.moon-meditation-lead {
+  margin: 2px 0 0 !important;
+  max-width: 580px;
+  color: #ddd2f2 !important;
+  font-size: 15px !important;
+  line-height: 1.7;
+  text-shadow: 0 1px 8px rgba(8, 3, 20, 0.9);
+}
+
+.moon-hero-lotus {
+  display: block;
+  width: 62px;
+  height: 42px;
+  margin-top: 2px;
+  color: #f8dfb6;
+  filter: drop-shadow(0 0 16px rgba(248, 210, 156, 0.72));
+}
+
+.moon-hero-lotus svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.moon-meditation-main {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.is-moon-meditation-active .moon-breathing-panel {
+  margin: 0 !important;
+  padding: clamp(20px, 2.8vw, 30px) clamp(18px, 2.8vw, 28px) !important;
+  border-radius: 24px !important;
+  border: 1.5px solid rgba(222, 202, 255, 0.36) !important;
+  background: linear-gradient(180deg, rgba(22, 16, 52, 0.62) 0%, rgba(15, 10, 36, 0.74) 100%) !important;
+  box-shadow: 0 18px 48px rgba(4, 2, 18, 0.58), inset 0 0 0 1px rgba(255, 236, 192, 0.10) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 16px !important;
+}
+
+.moon-card-eyebrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.moon-stage-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(236, 208, 146, 0.45);
+  background: rgba(38, 26, 78, 0.72);
+  color: #f7e2b2;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.moon-breathing-ring-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 248px;
+  height: 248px;
+  margin: 4px auto;
+}
+
+.moon-water-ripple {
+  position: absolute;
+  inset: 10px;
+  border-radius: 50%;
+  border: 1px dashed rgba(212, 194, 252, 0.30);
+  pointer-events: none;
+  transition: transform 1.2s ease, opacity 1.2s ease;
+}
+
+.moon-water-ripple-2 {
+  inset: -4px;
+  border-style: solid;
+  border-color: rgba(242, 214, 152, 0.16);
+}
+
+.is-moon-meditation-active .moon-breathing-orb {
+  position: relative;
+  width: 212px !important;
+  height: 212px !important;
+  border-radius: 50% !important;
+  border: 2.5px solid rgba(214, 194, 255, 0.78) !important;
+  background: radial-gradient(circle at 50% 42%, rgba(96, 74, 168, 0.42) 0%, rgba(36, 24, 78, 0.68) 65%, rgba(20, 14, 48, 0.86) 100%) !important;
+  box-shadow:
+    0 0 38px rgba(186, 160, 255, 0.28),
+    inset 0 0 28px rgba(214, 194, 255, 0.22) !important;
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 18px;
+  box-sizing: border-box;
+  transition: border-color 0.8s ease, box-shadow 0.8s ease, background 0.8s ease;
+}
+
+.is-moon-meditation-active .moon-breathing-orb[data-breath-phase="inhale"] {
+  border-color: rgba(246, 220, 158, 0.92) !important;
+  box-shadow:
+    0 0 52px rgba(246, 216, 148, 0.42),
+    0 0 24px rgba(196, 172, 255, 0.38),
+    inset 0 0 34px rgba(246, 220, 158, 0.28) !important;
+}
+
+.is-moon-meditation-active .moon-breathing-orb[data-breath-phase="hold"] {
+  border-color: rgba(255, 234, 178, 0.96) !important;
+  box-shadow:
+    0 0 58px rgba(250, 224, 160, 0.48),
+    inset 0 0 38px rgba(250, 224, 160, 0.32) !important;
+}
+
+.is-moon-meditation-active .moon-breathing-orb[data-breath-phase="exhale"] {
+  border-color: rgba(196, 178, 248, 0.82) !important;
+  box-shadow:
+    0 0 36px rgba(176, 154, 242, 0.30),
+    inset 0 0 24px rgba(186, 166, 248, 0.20) !important;
+}
+
+.is-moon-meditation-active .moon-breathing-orb.is-complete {
+  border-color: rgba(248, 220, 150, 0.95) !important;
+  box-shadow:
+    0 0 48px rgba(248, 216, 142, 0.45),
+    inset 0 0 30px rgba(248, 220, 150, 0.28) !important;
+}
+
+.is-moon-meditation-active .moon-breathing-orb.active {
+  animation: moonBreatheOrb 12s ease-in-out infinite !important;
+}
+
+@keyframes moonBreatheOrb {
+
+  0%,
+  100% {
+    transform: scale(0.90);
+  }
+
+  33.33% {
+    transform: scale(1.07);
+  }
+
+  50% {
+    transform: scale(1.07);
+  }
+}
+
+.moon-ring-bead {
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #fff3cf;
+  box-shadow: 0 0 14px 3px rgba(255, 232, 168, 0.92);
+}
+
+.moon-orb-lotus {
+  width: 48px;
+  height: 34px;
+  color: #f6d8a8;
+  filter: drop-shadow(0 0 10px rgba(248, 212, 148, 0.55));
+}
+
+.moon-orb-lotus svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.is-moon-meditation-active .moon-breathing-orb .moon-breath-cues {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  white-space: nowrap !important;
+}
+
+.is-moon-meditation-active .moon-breathing-orb .moon-cue-item {
+  font: 600 15.5px var(--serif) !important;
+  color: #d6c8f2 !important;
+  padding: 2px 7px !important;
+  border-radius: 999px !important;
+  white-space: nowrap !important;
+  transition: color 0.35s ease, background 0.35s ease, text-shadow 0.35s ease;
+}
+
+.is-moon-meditation-active .moon-breathing-orb .moon-cue-item.is-current {
+  color: #fff4ce !important;
+  font: 700 16px var(--serif) !important;
+  background: rgba(246, 212, 138, 0.24) !important;
+  box-shadow: 0 0 12px rgba(246, 212, 138, 0.25);
+  text-shadow: 0 0 12px rgba(250, 220, 148, 0.85);
+}
+
+.is-moon-meditation-active .moon-breathing-orb .moon-cue-sep {
+  font: 400 15px var(--serif) !important;
+  color: rgba(214, 200, 242, 0.55) !important;
+}
+
+.moon-phase-callout {
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 700;
+  color: #fce7b2;
+  letter-spacing: 0.1em;
+  text-shadow: 0 2px 12px rgba(8, 3, 24, 0.9);
+}
+
+.moon-orb-sec-badge {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(14, 9, 34, 0.55);
+  border: 1px solid rgba(214, 194, 255, 0.25);
+}
+
+.is-moon-meditation-active .moon-orb-sec-badge span {
+  font: 700 15px var(--sans) !important;
+  color: #f4d898 !important;
+}
+
+.is-moon-meditation-active .moon-orb-sec-badge small {
+  font-size: 12px !important;
+  color: #d6c8ee !important;
+}
+
+.moon-countdown-box {
+  width: 100%;
+  max-width: 480px;
+  padding: 16px 20px;
+  border-radius: 18px;
+  border: 1px solid rgba(224, 204, 255, 0.28);
+  background: rgba(15, 10, 36, 0.66);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.moon-countdown-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: #e8cfa0;
+  text-transform: uppercase;
+}
+
+.moon-countdown-clock {
+  font-family: var(--serif);
+  font-size: clamp(44px, 6vw, 62px);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: 0.08em;
+  color: #faecc8;
+  text-shadow: 0 4px 20px rgba(6, 2, 20, 0.85), 0 0 24px rgba(246, 216, 148, 0.32);
+  font-variant-numeric: tabular-nums;
+}
+
+.moon-countdown-sub {
+  margin: 0 !important;
+  font-size: 15px !important;
+  color: #d8caec !important;
+  letter-spacing: 0.06em;
+}
+
+.moon-detail-status {
+  color: #fce4aa;
+  font-family: var(--serif);
+  font-size: 19px;
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+}
+
+.moon-breath-tip {
+  margin: 0 !important;
+  max-width: 540px;
+  font-size: 15.5px !important;
+  color: #ded2f2 !important;
+  line-height: 1.7 !important;
+}
+
+.moon-complete-banner {
+  width: 100%;
+  max-width: 560px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  border: 1px solid rgba(246, 212, 138, 0.65);
+  background: linear-gradient(180deg, rgba(64, 42, 114, 0.82), rgba(38, 24, 74, 0.88));
+  color: #fff3d1;
+  font-size: 15.5px;
+  line-height: 1.65;
+  box-shadow: 0 8px 24px rgba(6, 2, 20, 0.55);
+}
+
+.moon-action-row {
+  justify-content: center;
+  gap: 14px !important;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.is-moon-meditation-active .moon-start-btn {
+  min-height: 54px;
+  padding: 12px 28px !important;
+  border-radius: 999px !important;
+  border: 1.5px solid #f5cf7e !important;
+  background: linear-gradient(180deg, rgba(94, 58, 162, 0.95), rgba(48, 28, 96, 0.96)) !important;
+  color: #fff6dc !important;
+  font: 700 18px var(--serif) !important;
+  letter-spacing: 0.08em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-shadow: 0 8px 24px rgba(8, 3, 24, 0.6), 0 0 20px rgba(242, 198, 108, 0.26) !important;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.is-moon-meditation-active .moon-start-btn:hover:not(:disabled),
+.is-moon-meditation-active .moon-start-btn:focus-visible:not(:disabled) {
+  border-color: #ffe8a8 !important;
+  box-shadow: 0 10px 28px rgba(8, 3, 24, 0.75), 0 0 26px rgba(248, 212, 132, 0.44) !important;
+  transform: translateY(-1px);
+}
+
+.is-moon-meditation-active .moon-start-btn:disabled,
+.is-moon-meditation-active .moon-stop-btn:disabled {
+  opacity: 0.46 !important;
+  cursor: not-allowed !important;
+  transform: none !important;
+}
+
+.moon-btn-lotus {
+  width: 24px;
+  height: 17px;
+  display: inline-flex;
+  color: #fae0a0;
+}
+
+.moon-btn-lotus svg {
+  width: 100%;
+  height: 100%;
+}
+
+.is-moon-meditation-active .moon-stop-btn {
+  min-height: 54px;
+  padding: 12px 24px !important;
+  border-radius: 999px !important;
+  border: 1.5px solid rgba(218, 198, 252, 0.55) !important;
+  background: rgba(26, 18, 56, 0.85) !important;
+  color: #efe5ff !important;
+  font: 700 17px var(--sans) !important;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.is-moon-meditation-active .moon-stop-btn:hover:not(:disabled),
+.is-moon-meditation-active .moon-stop-btn:focus-visible:not(:disabled) {
+  border-color: #f6dc9b !important;
+  background: rgba(52, 34, 98, 0.92) !important;
+  color: #fff6dc !important;
+}
+
+.moon-secondary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.is-moon-meditation-active .moon-info-card {
+  margin: 0 !important;
+  padding: 20px !important;
+  border-radius: 18px !important;
+  border: 1px solid rgba(218, 198, 252, 0.30) !important;
+  background: linear-gradient(180deg, rgba(24, 17, 52, 0.82) 0%, rgba(15, 10, 36, 0.88) 100%) !important;
+  box-shadow: 0 12px 32px rgba(4, 2, 16, 0.52) !important;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.is-moon-meditation-active .moon-info-card h3 {
+  margin: 0 !important;
+  color: #f6d992 !important;
+  font: 700 18.5px var(--serif) !important;
+  letter-spacing: 0.06em;
+}
+
+.is-moon-meditation-active .moon-info-card p {
+  margin: 0 !important;
+  color: #dfd4f2 !important;
+  font-size: 15px !important;
+  line-height: 1.7 !important;
+  flex: 1;
+}
+
+.is-moon-meditation-active .moon-info-card .btn {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 8px 20px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(236, 206, 144, 0.65) !important;
+  background: linear-gradient(180deg, rgba(64, 42, 118, 0.88), rgba(34, 22, 72, 0.92)) !important;
+  color: #faecc8 !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  box-shadow: 0 4px 14px rgba(6, 2, 20, 0.52) !important;
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.is-moon-meditation-active .moon-info-card .btn:hover,
+.is-moon-meditation-active .moon-info-card .btn:focus-visible {
+  border-color: #ffe8a8 !important;
+  background: linear-gradient(180deg, rgba(86, 56, 152, 0.95), rgba(48, 30, 96, 0.96)) !important;
+  color: #fff8e2 !important;
+}
+
+.is-moon-meditation-active .moon-info-card .btn.is-ambient-on {
+  border-color: #f8de96 !important;
+  background: linear-gradient(180deg, rgba(102, 64, 174, 0.96), rgba(58, 34, 112, 0.96)) !important;
+  color: #fff6da !important;
+  box-shadow: 0 0 18px rgba(246, 212, 138, 0.35) !important;
+}
+
+.moon-footer-row {
+  justify-content: center;
+  margin-top: 4px;
+}
+
+.is-moon-meditation-active .moon-return-btn {
+  min-height: 48px;
+  padding: 10px 28px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(240, 212, 148, 0.65) !important;
+  background: rgba(20, 14, 46, 0.88) !important;
+  color: #fae5b2 !important;
+  font: 700 16px var(--sans) !important;
+  letter-spacing: 0.06em;
+}
+
+.is-moon-meditation-active .moon-return-btn:hover,
+.is-moon-meditation-active .moon-return-btn:focus-visible {
+  border-color: #ffebb8 !important;
+  background: rgba(54, 34, 98, 0.95) !important;
+  color: #fff8e2 !important;
+}
+
+@media (min-width: 768px) {
+  .moon-meditation-stage {
+    width: min(64vw, 860px);
+    max-width: 860px;
+    padding: 22px clamp(20px, 2.6vw, 38px) 60px;
+    gap: 20px;
+  }
+
+  .moon-meditation-lead {
+    font-size: 16px !important;
+  }
+
+  .moon-breath-tip {
+    font-size: 16.5px !important;
+  }
+
+  .moon-detail-status {
+    font-size: 20px;
+  }
+
+  .is-moon-meditation-active .moon-info-card p {
+    font-size: 15.5px !important;
+  }
+}
+
+@media (max-width: 767px) {
+  .market-panel-wrap.is-moon-meditation-active {
+    background:
+      linear-gradient(180deg, rgba(12, 8, 30, 0.24) 0%, rgba(16, 11, 38, 0.48) 42%, rgba(12, 8, 28, 0.82) 100%),
+      url('../../assets/moon-meditation-background-mobile.jpg') center top / cover no-repeat,
+      #110c28 !important;
+  }
+
+  .moon-meditation-stage {
+    max-width: 100%;
+    padding: max(12px, env(safe-area-inset-top)) 14px max(40px, env(safe-area-inset-bottom));
+    gap: 16px;
+    background: transparent;
+    border-left: 0;
+    border-right: 0;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .moon-meditation-hero {
+    padding: 2px 6px 8px;
+  }
+
+  .moon-hero-lotus {
+    display: block;
+    width: 68px;
+    height: 46px;
+    margin-top: 4px;
+  }
+
+  .moon-hero-lotus svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  .moon-breathing-ring-wrap {
+    width: 214px;
+    height: 214px;
+  }
+
+  .is-moon-meditation-active .moon-breathing-orb {
+    width: 186px !important;
+    height: 186px !important;
+    padding: 14px;
+  }
+
+  .moon-phase-callout {
+    font-size: 18px;
+  }
+
+  .moon-action-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .is-moon-meditation-active .moon-start-btn,
+  .is-moon-meditation-active .moon-stop-btn {
+    width: 100%;
+    min-height: 50px;
+  }
+
+  .moon-secondary-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .is-moon-meditation-active .moon-info-card .btn,
+  .is-moon-meditation-active .moon-return-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .is-moon-meditation-active .moon-breathing-orb,
+  .is-moon-meditation-active .moon-breathing-orb.active,
+  .moon-water-ripple,
+  .moon-start-btn {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+/* ==========================================================================
+   Mobile HUD Collapsible Menu (@media (max-width: 768px))
+   VER 3.75.45: Default collapsed single-row header bar, frosted glass drawer
+   ========================================================================== */
+@media (max-width: 768px) {
+
+  /* Hide the fixed app-version badge on mobile so header bar is clean */
+  .app-version-badge {
+    display: none !important;
+  }
+
+  .hud-top {
+    position: absolute;
+    top: calc(8px + var(--safe-t, 0px));
+    left: 12px;
+    right: 12px;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    pointer-events: none !important;
+    z-index: 180 !important;
+  }
+
+  /* Single-row header bar: Badge on left, Toggle on right */
+  .hud-header-bar {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    width: 100% !important;
+    pointer-events: none !important;
+  }
+
+  /* Badge styling in mobile bar */
+  .hud-top .badge {
+    pointer-events: auto !important;
+    height: 38px;
+    padding: 3px 12px 3px 4px;
+    border-radius: 999px;
+    background: rgba(28, 20, 16, 0.88);
+    border: 1px solid rgba(212, 175, 55, 0.55);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+  }
+
+  .hud-top .badge .seal.small {
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
+    margin: 0;
+  }
+
+  .hud-top .badge b {
+    font-size: 13.5px;
+    color: #f7d287;
+    white-space: nowrap;
+  }
+
+  .hud-top .badge small {
+    font-size: 10.5px;
+    color: rgba(247, 210, 135, 0.8);
+    white-space: nowrap;
+  }
+
+  /* Toggle Button: "☰ 選單 / ✕ 收合" */
+  .hud-menu-toggle {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 38px;
+    padding: 0 14px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, rgba(46, 27, 60, 0.92), rgba(28, 20, 16, 0.92));
+    border: 1px solid rgba(212, 175, 55, 0.65);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), 0 0 10px rgba(212, 175, 55, 0.25);
+    color: #f7d287;
+    font-family: var(--sans, system-ui, sans-serif);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    pointer-events: auto !important;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    transition: transform 0.18s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .hud-menu-toggle:active {
+    transform: scale(0.95);
+  }
+
+  .hud-top.is-menu-expanded .hud-menu-toggle {
+    background: linear-gradient(135deg, rgba(82, 38, 102, 0.96), rgba(46, 27, 60, 0.96));
+    border-color: #ffd875;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55), 0 0 14px rgba(255, 216, 117, 0.4);
+    color: #fff4d1;
+  }
+
+  .hud-menu-icon {
+    font-size: 15px;
+    line-height: 1;
+  }
+
+  .hud-menu-text {
+    line-height: 1;
+  }
+
+  /* The expandable glassmorphism drawer */
+  .hud-top .hud-buttons {
+    display: none !important;
+    pointer-events: auto !important;
+    width: 100% !important;
+    max-height: 0;
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+    transition: opacity 0.24s cubic-bezier(0.16, 1, 0.3, 1),
+      transform 0.24s cubic-bezier(0.16, 1, 0.3, 1),
+      max-height 0.28s ease;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 14px;
+    background: linear-gradient(180deg, rgba(28, 18, 38, 0.94) 0%, rgba(18, 12, 24, 0.97) 100%);
+    border: 1px solid rgba(212, 175, 55, 0.45);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65), 0 0 20px rgba(147, 51, 234, 0.25);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+
+  .hud-top.is-menu-expanded .hud-buttons {
+    display: flex !important;
+    max-height: 65vh;
+    overflow-y: auto;
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  /* Mobile button styling inside expanded drawer */
+  .hud-top .hud-buttons .chip {
+    flex: 1 1 calc(50% - 6px);
+    /* 2 columns on mobile */
+    min-width: 130px;
+    min-height: 40px;
+    padding: 8px 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    justify-content: center;
+    text-align: center;
+    border-radius: 8px;
+    box-sizing: border-box;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    background: rgba(45, 28, 60, 0.75);
+    border: 1px solid rgba(212, 175, 55, 0.4);
+    color: #f7d287;
+  }
+
+  .hud-top .hud-buttons .chip:active {
+    transform: scale(0.97);
+    background: rgba(65, 38, 85, 0.9);
+  }
+
+  /* Version label at bottom of expanded menu */
+  .hud-menu-version {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    margin-top: 4px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(212, 175, 55, 0.2);
+    font-size: 10.5px;
+    font-weight: 600;
+    color: rgba(247, 210, 135, 0.65);
+    letter-spacing: 0.08em;
+  }
+
+  /* Market scene mobile overrides: allow unified collapsible header bar */
+  body[data-world="market"] .hud-top {
+    justify-content: flex-start !important;
+    align-items: stretch !important;
+  }
+
+  body[data-world="market"] .hud-top .hud-header-bar {
+    display: flex !important;
+  }
+
+  body[data-world="market"] .hud-top .badge {
+    display: inline-flex !important;
+  }
+
+  body[data-world="market"] .hud-top .hud-menu-toggle {
+    display: inline-flex !important;
+  }
+
+  body[data-world="market"] .hud-top.is-menu-expanded .hud-buttons {
+    display: flex !important;
+    justify-content: flex-start !important;
+  }
+
+  body[data-world="market"] .hud-top .hud-buttons [data-act="return-temple"] {
+    display: inline-flex !important;
+  }
+
+  body[data-world="market"] .hud-top .hud-buttons [data-act="music"] {
+    display: inline-flex !important;
+  }
+
+  body[data-world="market"] .hud-top .hud-buttons [data-act="time"] {
+    display: inline-flex !important;
+  }
+
+  body[data-world="market"] .hud-top .hud-buttons [data-open="records"] {
+    display: inline-flex !important;
+  }
+
+  body[data-world="market"] .hud-top .hud-buttons [data-open="prayer-wall"] {
+    display: inline-flex !important;
+  }
+}
+
+/* 人類圖 2x PNG 匯出提示與手機／LINE 長按預覽圖層 */
+.hd-export-status {
+  margin: 12px 0 0 !important;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(102, 217, 255, 0.45);
+  background: rgba(16, 36, 56, 0.72);
+  color: #dff7ff !important;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+#hd-preview-portal {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  pointer-events: auto;
+}
+
+.hd-export-preview-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 99999 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 14px !important;
+  background: rgba(6, 4, 18, 0.88) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  pointer-events: auto !important;
+  box-sizing: border-box !important;
+}
+
+.hd-export-preview-modal {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  width: min(580px, 94vw) !important;
+  max-height: 88vh !important;
+  padding: 16px !important;
+  border-radius: 18px !important;
+  border: 1px solid rgba(232, 196, 122, 0.55) !important;
+  background: linear-gradient(180deg, #181136 0%, #0e0922 100%) !important;
+  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.78) !important;
+  color: #fff4dd !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+
+.hd-export-preview-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  font-size: 14px !important;
+  color: #fae19c !important;
+}
+
+.hd-export-preview-title {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+.hd-export-preview-tip {
+  margin: 0 !important;
+  padding: 10px 14px !important;
+  border-radius: 10px !important;
+  background: rgba(102, 217, 255, 0.12) !important;
+  border: 1px solid rgba(102, 217, 255, 0.35) !important;
+  color: #d9f6ff !important;
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 4px !important;
+}
+
+.hd-export-preview-tip p {
+  margin: 0 !important;
+}
+
+.hd-export-preview-tip strong {
+  color: #ffe699 !important;
+}
+
+.hd-export-preview-frame {
+  flex: 1 1 auto !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  max-height: 54vh !important;
+  border-radius: 12px !important;
+  border: 1px solid rgba(232, 196, 122, 0.3) !important;
+  background: #090516 !important;
+  text-align: center !important;
+  -webkit-overflow-scrolling: touch !important;
+  padding: 8px !important;
+}
+
+.hd-export-preview-img {
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: auto !important;
+  border-radius: 8px !important;
+  -webkit-touch-callout: default !important;
+  user-select: auto !important;
+  margin: 0 auto !important;
+}
+
+.hd-export-preview-actions {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 10px !important;
+  flex-wrap: wrap !important;
+}
+
+@media (max-width: 640px) {
+  .hd-export-preview-modal {
+    padding: 12px !important;
+    max-height: 92vh !important;
+    gap: 8px !important;
+  }
+  .hd-export-preview-tip {
+    font-size: 12px !important;
+    padding: 8px 10px !important;
+  }
+  .hd-export-preview-frame {
+    max-height: 56vh !important;
+    padding: 4px !important;
+  }
+}
+
+/* 人類圖動態解讀區塊樣式（策略指引、通道解析、中心覺察與掛門） */
+.ro-hd-guide-section {
+  border-color: rgba(102, 217, 255, 0.45) !important;
+  background: rgba(16, 24, 52, 0.78) !important;
+}
+
+.ro-hd-guide-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+@media (max-width: 768px) {
+  .ro-hd-guide-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ro-hd-guide-item {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(13, 19, 42, 0.75);
+  border: 1px solid rgba(102, 217, 255, 0.28);
+}
+
+.ro-hd-guide-badge {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 700;
+  color: #8ce2ff;
+  margin-bottom: 6px;
+}
+
+.ro-hd-guide-item p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #e5ddf2;
+}
+
+.ro-hd-guide-core {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(242, 201, 107, 0.12);
+  border: 1px solid rgba(242, 201, 107, 0.42);
+  text-align: center;
+}
+
+.ro-hd-guide-core b {
+  display: block;
+  font-size: 13px;
+  color: #ffd56e;
+  margin-bottom: 4px;
+}
+
+.ro-hd-guide-core p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: #fff2d4;
+}
+
+.ro-hd-channel-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ro-hd-channel-card {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(18, 12, 38, 0.85);
+  border: 1px solid rgba(226, 188, 114, 0.35);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+
+.ro-hd-channel-card-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px dashed rgba(226, 188, 114, 0.25);
+}
+
+.ro-hd-channel-card-head .channel-name {
+  font-size: 15px;
+  color: #ffe6a3;
+  font-weight: 700;
+}
+
+.channel-centers-pill {
+  font-size: 12px;
+  color: #a8dcf8;
+  background: rgba(102, 217, 255, 0.15);
+  padding: 3px 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(102, 217, 255, 0.3);
+}
+
+.ro-hd-channel-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ro-hd-channel-prop {
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.ro-hd-channel-prop .prop-tag {
+  display: inline-block;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 5px;
+  margin-right: 6px;
+}
+
+.ro-hd-channel-prop .prop-tag.key {
+  color: #ffe89e;
+  background: rgba(242, 201, 107, 0.2);
+}
+
+.ro-hd-channel-prop .prop-tag.manifest {
+  color: #a6f2c8;
+  background: rgba(114, 242, 200, 0.18);
+}
+
+.ro-hd-channel-prop .prop-tag.reminder {
+  color: #cbb8ff;
+  background: rgba(198, 140, 255, 0.18);
+}
+
+.ro-hd-channel-prop p {
+  display: inline;
+  margin: 0;
+  color: #ede2f8;
+}
+
+.ro-hd-empty-channels {
+  padding: 16px;
+  border-radius: 10px;
+  background: rgba(102, 217, 255, 0.08);
+  border: 1px solid rgba(102, 217, 255, 0.28);
+}
+
+.ro-hd-empty-channels .empty-title {
+  margin: 0 0 8px;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #8ce2ff;
+}
+
+.ro-hd-empty-channels .empty-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #ded6ee;
+}
+
+.ro-hd-hanging-section {
+  border-color: rgba(198, 140, 255, 0.38) !important;
+}
+
+.hanging-gates-tags {
+  margin-bottom: 10px;
+}
+
+.ro-gate-tag.is-hanging {
+  background: rgba(198, 140, 255, 0.22) !important;
+  color: #ecd9ff !important;
+  border: 1px solid rgba(198, 140, 255, 0.45) !important;
+}
+
+.hanging-gates-insight {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #ede2f8;
+}
+
+.ro-hd-centers-details {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(226, 188, 114, 0.25);
+}
+
+.ro-hd-centers-details summary {
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #f8da94;
+  outline: none;
+  user-select: none;
+}
+
+.ro-hd-centers-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-top: 12px;
+}
+
+@media (max-width: 768px) {
+  .ro-hd-centers-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ro-hd-centers-group h5 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #8ce2ff;
+  font-weight: 700;
+}
+
+.ro-hd-centers-group ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ro-hd-centers-group li {
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: #e5ddf2;
+}
+
+.center-pill-label {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  margin-right: 6px;
+}
+
+.center-pill-label.is-defined {
+  background: rgba(242, 201, 107, 0.25);
+  color: #ffd56e;
+  border: 1px solid rgba(242, 201, 107, 0.5);
+}
+
+.center-pill-label.is-open {
+  background: rgba(180, 170, 210, 0.16);
+  color: #b5a9cf;
+  border: 1px solid rgba(180, 170, 210, 0.3);
+}
+
+/* ==========================================================================
+   靈光市集・人類圖原創四層分層解讀樣式
+   ========================================================================== */
+.ro-hd-layer-section {
+  position: relative;
+  background: linear-gradient(160deg, rgba(24, 16, 48, 0.88), rgba(13, 8, 30, 0.95)) !important;
+  border: 1.5px solid rgba(226, 188, 114, 0.42) !important;
+  border-radius: 14px !important;
+  padding: 18px 20px !important;
+  margin: 18px 0 !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35) !important;
+}
+
+.ro-hd-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed rgba(226, 188, 114, 0.25);
+}
+
+.ro-hd-layer-badge-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ro-hd-layer-pill {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(226, 188, 114, 0.25);
+  color: #ffd700;
+  border: 1px solid rgba(226, 188, 114, 0.6);
+  letter-spacing: 0.5px;
+}
+
+.ro-hd-section-head h4 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff4cc;
+}
+
+.ro-hd-section-sub {
+  font-size: 12px;
+  font-weight: 700;
+  color: #8ce2ff;
+  background: rgba(102, 217, 255, 0.15);
+  border: 1px solid rgba(102, 217, 255, 0.4);
+  padding: 3px 12px;
+  border-radius: 999px;
+  letter-spacing: 0.5px;
+}
+
+/* 第一層：核心節奏卡 */
+.ro-hd-rhythm-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 768px) {
+  .ro-hd-rhythm-cards {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}
+
+.ro-hd-rhythm-card {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.rhythm-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rhythm-icon {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.rhythm-card-head b {
+  font-size: 14.5px;
+  color: #ffd700;
+  font-weight: 700;
+}
+
+.ro-hd-rhythm-card p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.68;
+  color: #f0ecfa;
+}
+
+.ro-hd-rhythm-summary {
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: rgba(242, 201, 107, 0.12);
+  border: 1px solid rgba(242, 201, 107, 0.4);
+  text-align: center;
+}
+
+.ro-hd-rhythm-summary b {
+  display: block;
+  font-size: 13px;
+  color: #ffd56e;
+  margin-bottom: 4px;
+}
+
+.ro-hd-rhythm-summary p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: #fff2d4;
+}
+
+/* 第二層：九大能量中心深度對照 */
+.ro-hd-centers-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+@media (max-width: 768px) {
+  .ro-hd-centers-columns {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+}
+
+.ro-hd-centers-col {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ro-hd-centers-col h5 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.15);
+}
+
+.defined-col h5 { color: #ffd700; }
+.open-col h5 { color: #8ce2ff; }
+
+.ro-hd-centers-item-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ro-hd-center-item {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: linear-gradient(160deg, rgba(28, 18, 56, 0.94), rgba(15, 10, 32, 0.98));
+  border: 1.5px solid rgba(226, 188, 114, 0.32);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.ro-hd-center-item:hover {
+  border-color: rgba(226, 188, 114, 0.55);
+}
+
+.center-item-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.center-main-desc {
+  font-size: 14px;
+  line-height: 1.65;
+  color: #eef0ff;
+  font-weight: 400;
+  flex: 1 1 200px;
+}
+
+.center-sub-props {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.12);
+}
+
+.center-prop-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .center-prop-row {
+    flex-direction: column;
+    gap: 4px;
+  }
+}
+
+.center-prop-row p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: #e4e7f7;
+}
+
+.center-prop-tag {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 5px;
+  flex-shrink: 0;
+  letter-spacing: 0.3px;
+}
+
+.center-prop-tag.gift-tag {
+  background: rgba(255, 215, 0, 0.18);
+  color: #ffd700;
+  border: 1px solid rgba(255, 215, 0, 0.55);
+}
+
+.center-prop-tag.reminder-tag {
+  background: rgba(102, 217, 255, 0.18);
+  color: #8ce2ff;
+  border: 1px solid rgba(102, 217, 255, 0.55);
+}
+
+.center-prop-tag.intake-tag {
+  background: rgba(255, 183, 77, 0.18);
+  color: #ffcc80;
+  border: 1px solid rgba(255, 183, 77, 0.55);
+}
+
+.center-prop-tag.boundary-tag {
+  background: rgba(114, 242, 200, 0.18);
+  color: #a7f3d0;
+  border: 1px solid rgba(114, 242, 200, 0.55);
+}
+
+/* 第三層：掛門原創譬喻與卡片 */
+.ro-hd-hanging-original-box {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed rgba(226, 188, 114, 0.25);
+}
+
+.hanging-metaphor-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(198, 140, 255, 0.12);
+  border: 1.5px solid rgba(198, 140, 255, 0.4);
+  margin-bottom: 14px;
+}
+
+.hanging-metaphor-icon {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.hanging-metaphor-banner b {
+  display: block;
+  font-size: 14px;
+  color: #ecd9ff;
+  margin-bottom: 4px;
+}
+
+.hanging-metaphor-banner p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #ded0f2;
+}
+
+.hanging-gates-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 640px) {
+  .hanging-gates-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.hanging-gate-card {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: rgba(22, 16, 42, 0.85);
+  border: 1px solid rgba(198, 140, 255, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hanging-gate-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hanging-gate-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: rgba(198, 140, 255, 0.25);
+  color: #ecd9ff;
+}
+
+.hanging-gate-name {
+  font-size: 13px;
+  color: #ffd700;
+}
+
+.hanging-gate-center {
+  font-size: 11px;
+  color: #8ce2ff;
+  margin-left: auto;
+}
+
+.hanging-gate-insight {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #e5ddf2;
+}
+
+.hanging-gate-vibe {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #c9bede;
+}
+
+.hanging-gate-vibe b {
+  color: #a7f3d0;
+}
+
+.ro-gates-tags-wrap h5 {
+  margin: 12px 0 8px 0;
+  font-size: 13px;
+  color: #ffd700;
+  font-weight: 700;
+}
+
+/* 第四層：入世十字與日常覺察延伸 */
+.ro-hd-cross-layer {
+  border-color: rgba(255, 215, 0, 0.45) !important;
+  background: linear-gradient(160deg, rgba(32, 20, 60, 0.88), rgba(16, 10, 34, 0.96)) !important;
+}
+
+.cross-summary-banner {
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: rgba(255, 215, 0, 0.12);
+  border: 1px solid rgba(255, 215, 0, 0.4);
+  margin-bottom: 14px;
+}
+
+.cross-summary-title {
+  display: block;
+  font-size: 15.5px;
+  color: #ffd700;
+  margin-bottom: 6px;
+}
+
+.cross-summary-desc {
+  margin: 0 0 8px 0;
+  font-size: 13.5px;
+  line-height: 1.68;
+  color: #fff4dd;
+}
+
+.cross-summary-practice {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #e8e0ff;
+  background: rgba(255, 255, 255, 0.06);
+  padding: 6px 10px;
+  border-radius: 6px;
+}
+
+.cross-expandable-details {
+  margin-top: 10px;
+}
+
+.cross-expandable-details summary {
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #8ce2ff;
+  padding: 6px 0;
+  outline: none;
+  user-select: none;
+}
+
+.cross-planetary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin-top: 12px;
+}
+
+@media (max-width: 768px) {
+  .cross-planetary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cross-planet-card {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cross-planet-tag {
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffd700;
+}
+
+.cross-planet-card b {
+  font-size: 13.5px;
+  color: #fff6d6;
+}
+
+.cross-planet-card p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #e5ddf2;
+}
+
+.ro-hd-channel-prop .prop-tag.career {
+  color: #a7f3d0;
+  background: rgba(76, 217, 100, 0.2);
+}
+
+/* ==========================================================================
+   Human Design Embedded Blueprint Card & Viewport
+   ========================================================================== */
+.hd-blueprint-card {
+  margin: 16px 0;
+  padding: 16px;
+  background: linear-gradient(170deg, rgba(20, 16, 42, 0.95), rgba(10, 8, 24, 0.98));
+  border: 1.5px solid rgba(226, 188, 114, 0.55);
+  border-radius: 14px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hd-blueprint-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(226, 188, 114, 0.25);
+}
+
+.hd-blueprint-card-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hd-blueprint-icon {
+  font-size: 24px;
+  line-height: 1;
+}
+
+.hd-blueprint-card-title b {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  color: #ffdf94;
+}
+
+.hd-blueprint-card-title small {
+  display: block;
+  font-size: 11.5px;
+  color: #c9bede;
+  margin-top: 2px;
+}
+
+.hd-blueprint-quick-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hd-blueprint-viewport {
+  width: 100%;
+  max-height: 75vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  border-radius: 10px;
+  background: #090615;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 8px;
+  box-sizing: border-box;
+}
+
+.hd-blueprint-img {
+  width: 100%;
+  max-width: 880px;
+  height: auto;
+  display: block;
+  border-radius: 6px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+  user-select: auto;
+  -webkit-touch-callout: default;
+}
+
+.hd-blueprint-loading {
+  padding: 40px 16px;
+  color: #d1c4e9;
+  font-size: 14px;
+  text-align: center;
+}
+
+.hd-blueprint-hint {
+  margin: 0;
+  font-size: 12px;
+  color: #fae4a8;
+  line-height: 1.5;
+  background: rgba(226, 188, 114, 0.1);
+  border: 1px dashed rgba(226, 188, 114, 0.35);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+@media (max-width: 640px) {
+  .hd-blueprint-card {
+    padding: 12px;
+    gap: 10px;
+  }
+  .hd-blueprint-card-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .hd-blueprint-quick-actions {
+    width: 100%;
+  }
+  .hd-blueprint-quick-actions button {
+    width: 100%;
+  }
+  .hd-blueprint-viewport {
+    max-height: 62vh;
+    padding: 4px;
+  }
+  .hd-blueprint-hint {
+    font-size: 11.5px;
+    padding: 6px 10px;
+  }
+}
+
+/* ==========================================================================
+   Ziwei Professional Edition (Palace Detail & Transits)
+   ========================================================================== */
+.ziwei-presets-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(226, 188, 114, 0.25);
+  border-radius: 8px;
+}
+
+.ziwei-presets-label {
+  font-size: 13px;
+  color: #f7d688;
+  font-weight: 600;
+}
+
+.ziwei-presets-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ziwei-preset-btn {
+  background: rgba(100, 70, 160, 0.35);
+  border: 1px solid rgba(226, 188, 114, 0.4);
+  color: #fff4cc;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.ziwei-preset-btn:hover {
+  background: rgba(226, 188, 114, 0.35);
+  color: #fff;
+  border-color: #ffd700;
+}
+
+.is-birth-chart-active .ziwei-palace {
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.is-birth-chart-active .ziwei-palace:hover {
+  border-color: rgba(255, 215, 0, 0.6);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.is-birth-chart-active .ziwei-palace.is-selected {
+  border: 2px solid #ffd700 !important;
+  box-shadow: 0 0 16px rgba(255, 215, 0, 0.45) !important;
+  transform: translateY(-2px);
+}
+
+.ziwei-palace-detail-card {
+  margin: 16px 0;
+  padding: 16px;
+  background: linear-gradient(160deg, rgba(35, 22, 68, 0.95), rgba(18, 10, 38, 0.98));
+  border: 1.5px solid rgba(226, 188, 114, 0.45);
+  border-radius: 12px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+
+.ziwei-palace-detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(226, 188, 114, 0.25);
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+}
+
+.ziwei-palace-detail-header h4 {
+  margin: 0;
+  color: #ffd700;
+  font-size: 17px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ziwei-palace-detail-domain {
+  color: #e2ccf8;
+  font-size: 13.5px;
+  line-height: 1.5;
+  margin-bottom: 14px;
+}
+
+.ziwei-detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 640px) {
+  .ziwei-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ziwei-detail-box {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.ziwei-detail-box h5 {
+  margin: 0 0 6px 0;
+  font-size: 13px;
+  color: #f7d688;
+}
+
+.ziwei-detail-box p {
+  margin: 0;
+  font-size: 12.5px;
+  color: #d8cde6;
+  line-height: 1.5;
+}
+
+.ziwei-detail-mutagen-alert {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(247, 214, 136, 0.12);
+  border-left: 3px solid #f7d688;
+  margin-bottom: 12px;
+  color: #fff1cc;
+  font-size: 13px;
+}
+
+.ziwei-detail-practice {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(140, 95, 220, 0.15);
+  border: 1px dashed rgba(226, 188, 114, 0.35);
+  color: #e8dcfc;
+  font-size: 13px;
+}
+
+.ziwei-transit-panel {
+  margin: 20px 0;
+  padding: 18px;
+  background: linear-gradient(160deg, rgba(28, 16, 56, 0.95), rgba(14, 8, 30, 0.98));
+  border: 1.5px solid rgba(212, 175, 55, 0.5);
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.ziwei-transit-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.25);
+  padding-bottom: 12px;
+}
+
+.ziwei-transit-header h4 {
+  margin: 0;
+  color: #ffd700;
+  font-size: 17px;
+}
+
+.ziwei-transit-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ziwei-transit-date-input {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(212, 175, 55, 0.4);
+  color: #fff;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.ziwei-transit-today-btn {
+  background: rgba(212, 175, 55, 0.2);
+  border: 1px solid rgba(212, 175, 55, 0.5);
+  color: #ffd700;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.ziwei-transit-today-btn:hover {
+  background: rgba(212, 175, 55, 0.4);
+  color: #fff;
+}
+
+.ziwei-transit-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.ziwei-transit-tab {
+  flex: 1;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #c9bfe0;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-align: center;
+}
+
+.ziwei-transit-tab.is-active {
+  background: linear-gradient(135deg, rgba(160, 100, 240, 0.4), rgba(212, 175, 55, 0.35));
+  border-color: #ffd700;
+  color: #fff;
+  box-shadow: 0 0 12px rgba(212, 175, 55, 0.3);
+}
+
+/* 流年時空定位區塊 */
+.ziwei-transit-stage-banner {
+  padding: 16px 18px;
+  background: linear-gradient(135deg, rgba(45, 28, 88, 0.75), rgba(24, 15, 52, 0.9));
+  border: 1.5px solid rgba(226, 188, 114, 0.5);
+  border-radius: 12px;
+  margin-bottom: 16px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+.ziwei-transit-stage-badge {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffd700;
+  background: rgba(212, 175, 55, 0.2);
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  padding: 3px 12px;
+  border-radius: 999px;
+  margin-bottom: 8px;
+  letter-spacing: 0.5px;
+}
+
+.ziwei-transit-stage-banner h4 {
+  margin: 0 0 8px 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff6d6;
+  line-height: 1.45;
+}
+
+.ziwei-transit-stage-banner p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.68;
+  color: #e8eaf6;
+  font-weight: 400;
+}
+
+.ziwei-transit-scope-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  font-size: 14px;
+  color: #f7d688;
+}
+
+.ziwei-transit-mutagens-block h5 {
+  margin: 0 0 12px 0;
+  color: #ffd700;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+  letter-spacing: 0.5px;
+}
+
+.ziwei-transit-mutagens-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 640px) {
+  .ziwei-transit-mutagens-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+}
+
+.ziwei-transit-mutagen-card {
+  background: linear-gradient(160deg, rgba(32, 22, 64, 0.9), rgba(16, 10, 36, 0.96));
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  padding: 12px 14px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.ziwei-transit-mutagen-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+.ziwei-transit-mutagen-card.kind-lu,
+.ziwei-transit-mutagen-card.kind-祿 {
+  border-color: rgba(76, 217, 100, 0.7);
+  box-shadow: 0 0 12px rgba(76, 217, 100, 0.18);
+}
+.ziwei-transit-mutagen-card.kind-quan,
+.ziwei-transit-mutagen-card.kind-權 {
+  border-color: rgba(255, 107, 107, 0.7);
+  box-shadow: 0 0 12px rgba(255, 107, 107, 0.18);
+}
+.ziwei-transit-mutagen-card.kind-ke,
+.ziwei-transit-mutagen-card.kind-科 {
+  border-color: rgba(90, 180, 255, 0.7);
+  box-shadow: 0 0 12px rgba(90, 180, 255, 0.18);
+}
+.ziwei-transit-mutagen-card.kind-ji,
+.ziwei-transit-mutagen-card.kind-忌 {
+  border-color: rgba(220, 120, 255, 0.7);
+  box-shadow: 0 0 12px rgba(220, 120, 255, 0.18);
+}
+
+.ziwei-transit-mutagen-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.ziwei-transit-mutagen-card .ziwei-mutagen-pill,
+.is-birth-chart-active .ziwei-transit-mutagen-card .ziwei-mutagen-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 6px;
+  letter-spacing: 0.5px;
+}
+
+.ziwei-transit-mutagen-card .ziwei-mutagen-pill.kind-lu,
+.ziwei-transit-mutagen-card .ziwei-mutagen-pill.kind-祿,
+.is-birth-chart-active .ziwei-transit-mutagen-card .ziwei-mutagen-pill.kind-lu,
+.is-birth-chart-active .ziwei-transit-mutagen-card .ziwei-mutagen-pill.kind-祿 {
+  background: rgba(30, 110, 45, 0.95) !important;
+  color: #b9f6ca !important;
+  border: 1.5px solid #69f0ae !important;
+}
+
+.ziwei-transit-mutagen-card .ziwei-mutagen-pill.kind-quan,
+.ziwei-transit-mutagen-card .ziwei-mutagen-pill.kind-權,
+.is-birth-chart-active .ziwei-transit-mutagen-card .ziwei-mutagen-pill.kind-quan,
+.is-birth-chart-active .ziwei-transit-mutagen-card .ziwei-mutagen-pill.kind-權 {
+  background: rgba(160, 25, 25, 0.95) !important;
+  color: #ffcdd2 !important;
+  border: 1.5px solid #ff5252 !important;
+}
+
+.ziwei-transit-mutagen-card .ziwei-mutagen-pill.kind-ke,
+.ziwei-transit-mutagen-card .ziwei-mutagen-pill.kind-科,
+.is-birth-chart-active .ziwei-transit-mutagen-card .ziwei-mutagen-pill.kind-ke,
+.is-birth-chart-active .ziwei-transit-mutagen-card .ziwei-mutagen-pill.kind-科 {
+  background: rgba(13, 71, 161, 0.95) !important;
+  color: #bbdefb !important;
+  border: 1.5px solid #448aff !important;
+}
+
+.ziwei-transit-mutagen-card .ziwei-mutagen-pill.kind-ji,
+.ziwei-transit-mutagen-card .ziwei-mutagen-pill.kind-忌,
+.is-birth-chart-active .ziwei-transit-mutagen-card .ziwei-mutagen-pill.kind-ji,
+.is-birth-chart-active .ziwei-transit-mutagen-card .ziwei-mutagen-pill.kind-忌 {
+  background: rgba(106, 27, 154, 0.95) !important;
+  color: #f3e5f5 !important;
+  border: 1.5px solid #e040fb !important;
+}
+
+.ziwei-transit-mutagen-kind-text {
+  font-size: 12px;
+  font-weight: 600;
+  color: #f2e9fc;
+}
+
+.ziwei-transit-mutagen-details {
+  list-style: none;
+  padding: 8px 0 0 0;
+  margin: 6px 0 0 0;
+  border-top: 1px dashed rgba(255, 255, 255, 0.18);
+  font-size: 13px;
+  line-height: 1.7;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ziwei-transit-mutagen-details li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ziwei-transit-mutagen-details span {
+  color: #d8dcf0;
+  font-weight: 500;
+}
+
+.ziwei-transit-mutagen-details b {
+  color: #ffd700;
+  font-weight: 700;
+}
+
+.ziwei-transit-reading-card {
+  margin-top: 16px;
+  background: linear-gradient(160deg, rgba(34, 22, 68, 0.92), rgba(18, 12, 40, 0.96));
+  border: 1.5px solid rgba(212, 175, 55, 0.5);
+  border-radius: 12px;
+  padding: 16px 18px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4);
+}
+
+.ziwei-transit-reading-card h5 {
+  margin: 0 0 14px 0;
+  color: #ffd700;
+  font-size: 15.5px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.ziwei-transit-reading-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ziwei-reading-item {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ziwei-reading-badge {
+  display: inline-block;
+  align-self: flex-start;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 6px;
+  letter-spacing: 0.5px;
+}
+
+.ziwei-reading-badge.badge-tone {
+  background: rgba(255, 215, 0, 0.2);
+  color: #ffe082;
+  border: 1px solid rgba(255, 215, 0, 0.6);
+}
+
+.ziwei-reading-badge.badge-advice {
+  background: rgba(76, 217, 100, 0.2);
+  color: #a7f3d0;
+  border: 1px solid rgba(76, 217, 100, 0.6);
+}
+
+.ziwei-reading-badge.badge-caution {
+  background: rgba(255, 138, 101, 0.2);
+  color: #ffccbc;
+  border: 1px solid rgba(255, 138, 101, 0.6);
+}
+
+.ziwei-reading-item p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.68;
+  color: #f0ecfa;
+  font-weight: 400;
+  letter-spacing: 0.2px;
+}
+
+/* ==========================================================================
+   Human Design Navigation & Encyclopedia (Knowledge Base)
+   ========================================================================== */
+
+/* Navigation Tabs */
+.hd-nav-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 16px 0 6px 0;
+  padding: 4px;
+  background: rgba(20, 12, 42, 0.6);
+  border: 1px solid rgba(226, 188, 114, 0.25);
+  border-radius: 12px;
+}
+
+.hd-nav-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #cfc2e6;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.hd-nav-tab:hover {
+  background: rgba(84, 52, 146, 0.35);
+  color: #fff4cc;
+}
+
+.hd-nav-tab.is-active {
+  background: linear-gradient(135deg, rgba(88, 54, 152, 0.9), rgba(46, 26, 90, 0.95));
+  border-color: #f4cf7e;
+  color: #fff6e0;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3), 0 0 12px rgba(244, 207, 126, 0.25);
+}
+
+.hd-nav-tab-icon {
+  font-size: 16px;
+}
+
+/* Interactive elements in Blueprint view */
+.ro-hd-card.is-interactive {
+  cursor: pointer;
+  position: relative;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.ro-hd-card.is-interactive:hover {
+  transform: translateY(-2px);
+  border-color: #f4cf7e;
+  box-shadow: 0 4px 12px rgba(244, 207, 126, 0.2);
+}
+
+.ro-hd-jump-hint {
+  display: block;
+  font-size: 11px;
+  color: #ffd700;
+  margin-top: 4px;
+  opacity: 0.85;
+}
+
+.ro-hd-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ro-hd-section-head h4 {
+  margin: 0;
+}
+
+.hd-jump-all-btn {
+  background: rgba(140, 95, 220, 0.2) !important;
+  border: 1px solid rgba(226, 188, 114, 0.4) !important;
+  color: #fff2cc !important;
+  font-size: 12px !important;
+  padding: 4px 10px !important;
+}
+
+.hd-jump-all-btn:hover {
+  background: rgba(226, 188, 114, 0.3) !important;
+  color: #fff !important;
+}
+
+.hd-wiki-jump-link {
+  background: rgba(140, 95, 220, 0.25) !important;
+  border: 1px solid rgba(226, 188, 114, 0.35) !important;
+  color: #ffecb3 !important;
+  font-size: 11.5px !important;
+  padding: 2px 8px !important;
+  margin-left: auto;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.hd-wiki-jump-link:hover {
+  background: rgba(226, 188, 114, 0.35) !important;
+  color: #fff !important;
+}
+
+.ro-center-pill.is-interactive {
+  cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.ro-center-pill.is-interactive:hover {
+  transform: translateY(-2px);
+  border-color: #f4cf7e;
+}
+
+.ro-gate-tag.is-clickable {
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.ro-gate-tag.is-clickable:hover {
+  transform: scale(1.05);
+  background: rgba(244, 207, 126, 0.25);
+  border-color: #ffd700;
+  color: #fff;
+}
+
+/* Wiki Container */
+.hd-wiki-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 8px 0;
+}
+
+/* Banners */
+.hd-wiki-personal-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
+  background: linear-gradient(135deg, rgba(88, 54, 152, 0.35), rgba(42, 22, 80, 0.6));
+  border: 1px solid rgba(244, 207, 126, 0.4);
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.hd-wiki-personal-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.hd-wiki-personal-tag {
+  font-size: 11.5px;
+  color: #fce29f;
+  font-weight: 700;
+}
+
+.hd-wiki-personal-info b {
+  font-size: 15px;
+  color: #ffffff;
+}
+
+.hd-wiki-personal-info small {
+  font-size: 12px;
+  color: #d1c4e9;
+}
+
+.hd-wiki-personal-toggle-btn {
+  background: rgba(244, 207, 126, 0.15);
+  border: 1px solid rgba(244, 207, 126, 0.5);
+  color: #fff3d4;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.hd-wiki-personal-toggle-btn.is-active {
+  background: rgba(244, 207, 126, 0.35);
+  border-color: #ffd700;
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 0 10px rgba(244, 207, 126, 0.3);
+}
+
+.hd-wiki-guest-banner {
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px dashed rgba(226, 188, 114, 0.3);
+  border-radius: 10px;
+}
+
+.hd-wiki-guest-banner p {
+  margin: 0;
+  font-size: 13px;
+  color: #e0d4f2;
+}
+
+/* Search Section */
+.hd-wiki-search-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hd-wiki-search-box {
+  display: flex;
+  align-items: center;
+  position: relative;
+  background: rgba(26, 16, 52, 0.8);
+  border: 1.5px solid rgba(226, 188, 114, 0.4);
+  border-radius: 10px;
+  padding: 4px 10px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.hd-wiki-search-box:focus-within {
+  border-color: #ffd700;
+  box-shadow: 0 0 14px rgba(255, 215, 0, 0.25);
+}
+
+.hd-wiki-search-icon {
+  font-size: 16px;
+  margin-right: 8px;
+  color: #f7d688;
+}
+
+.hd-wiki-search-input {
+  flex: 1;
+  background: transparent !important;
+  border: none !important;
+  outline: none !important;
+  color: #ffffff !important;
+  font-size: 14px !important;
+  min-height: 38px !important;
+  padding: 6px 0 !important;
+}
+
+.hd-wiki-search-input::placeholder {
+  color: #9f91b8;
+}
+
+.hd-wiki-clear-btn {
+  background: transparent;
+  border: none;
+  color: #b5a6ce;
+  font-size: 16px;
+  padding: 4px 8px;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.hd-wiki-clear-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.hd-wiki-hot-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hd-wiki-hot-label {
+  font-size: 12px;
+  color: #d1c4e9;
+  font-weight: 600;
+}
+
+.hd-wiki-hot-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hd-wiki-tag-btn {
+  background: rgba(140, 95, 220, 0.18);
+  border: 1px solid rgba(226, 188, 114, 0.3);
+  color: #fff0c7;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.hd-wiki-tag-btn:hover {
+  background: rgba(226, 188, 114, 0.3);
+  border-color: #ffd700;
+  color: #ffffff;
+}
+
+/* Category Filters Bar */
+.hd-wiki-categories-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 4px;
+}
+
+.hd-wiki-cat-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #d0c2e6;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.hd-wiki-cat-btn:hover {
+  background: rgba(88, 54, 152, 0.35);
+  color: #fff4cc;
+}
+
+.hd-wiki-cat-btn.is-active {
+  background: linear-gradient(135deg, rgba(140, 95, 220, 0.5), rgba(212, 175, 55, 0.35));
+  border-color: #ffd700;
+  color: #ffffff;
+  box-shadow: 0 0 10px rgba(212, 175, 55, 0.25);
+}
+
+/* Results Header */
+.hd-wiki-results-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+  color: #d8cde8;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(226, 188, 114, 0.2);
+}
+
+.hd-wiki-results-header b {
+  color: #ffd700;
+}
+
+.hd-wiki-pill-badge {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.hd-wiki-pill-badge.is-filter {
+  background: rgba(80, 200, 120, 0.2);
+  border: 1px solid rgba(80, 200, 120, 0.4);
+  color: #a8f0c2;
+}
+
+.hd-wiki-pill-badge.is-query {
+  background: rgba(244, 207, 126, 0.2);
+  border: 1px solid rgba(244, 207, 126, 0.4);
+  color: #fff2cc;
+}
+
+/* Results Cards Container */
+.hd-wiki-results-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 65vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+/* Custom Scrollbar for results */
+.hd-wiki-results-container::-webkit-scrollbar {
+  width: 6px;
+}
+
+.hd-wiki-results-container::-webkit-scrollbar-thumb {
+  background: rgba(226, 188, 114, 0.3);
+  border-radius: 3px;
+}
+
+/* Individual Wiki Card */
+.hd-wiki-card {
+  background: linear-gradient(160deg, rgba(34, 20, 64, 0.85), rgba(18, 10, 36, 0.92));
+  border: 1px solid rgba(226, 188, 114, 0.28);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.hd-wiki-card:hover {
+  border-color: rgba(244, 207, 126, 0.5);
+}
+
+.hd-wiki-card.is-user-connected,
+.hd-wiki-card.is-user-active,
+.hd-wiki-card.is-user-defined,
+.hd-wiki-card.is-user-match {
+  border: 1.5px solid #f4cf7e;
+  box-shadow: 0 0 16px rgba(244, 207, 126, 0.22);
+}
+
+/* Summary / Head */
+.hd-wiki-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  cursor: pointer;
+  user-select: none;
+  background: rgba(255, 255, 255, 0.03);
+  list-style: none;
+}
+
+.hd-wiki-card-head::-webkit-details-marker {
+  display: none;
+}
+
+.hd-wiki-card-title-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hd-wiki-card-title {
+  font-size: 15px;
+  color: #fff5db;
+}
+
+.hd-wiki-type-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+
+.hd-wiki-type-pill.channel {
+  background: rgba(140, 95, 220, 0.28);
+  border: 1px solid rgba(175, 130, 245, 0.5);
+  color: #e5d4ff;
+}
+
+.hd-wiki-type-pill.gate {
+  background: rgba(212, 175, 55, 0.22);
+  border: 1px solid rgba(212, 175, 55, 0.5);
+  color: #ffebad;
+}
+
+.hd-wiki-type-pill.center {
+  background: rgba(80, 160, 240, 0.22);
+  border: 1px solid rgba(80, 160, 240, 0.5);
+  color: #cce5ff;
+}
+
+.hd-wiki-type-pill.sa {
+  background: rgba(240, 120, 80, 0.22);
+  border: 1px solid rgba(240, 120, 80, 0.5);
+  color: #ffd6cc;
+}
+
+.hd-wiki-sub-pill {
+  font-size: 11.5px;
+  color: #bfaedc;
+}
+
+.hd-wiki-card-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hd-wiki-user-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.hd-wiki-user-badge.connected,
+.hd-wiki-user-badge.active,
+.hd-wiki-user-badge.defined,
+.hd-wiki-user-badge.match {
+  background: rgba(80, 200, 120, 0.22);
+  border: 1px solid rgba(80, 200, 120, 0.6);
+  color: #bbf7d0;
+}
+
+.hd-wiki-user-badge.hanging {
+  background: rgba(244, 207, 126, 0.25);
+  border: 1px solid rgba(244, 207, 126, 0.6);
+  color: #fef08a;
+}
+
+.hd-wiki-user-badge.open {
+  background: rgba(180, 170, 210, 0.16);
+  border: 1px solid rgba(180, 170, 210, 0.35);
+  color: #cbd5e1;
+}
+
+.hd-wiki-arrow {
+  font-size: 10px;
+  color: #c9badf;
+  transition: transform 0.2s ease;
+}
+
+.hd-wiki-card[open] .hd-wiki-arrow {
+  transform: rotate(180deg);
+}
+
+/* Card Body */
+.hd-wiki-card-body {
+  padding: 14px;
+  border-top: 1px solid rgba(226, 188, 114, 0.15);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hd-wiki-meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 12.5px;
+  color: #cfc2e6;
+  padding-bottom: 4px;
+}
+
+.hd-wiki-meta-line b {
+  color: #ffd700;
+}
+
+.hd-wiki-prop-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.hd-wiki-prop-row p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #e5dbf2;
+}
+
+.hd-wiki-prop-tag {
+  display: inline-block;
+  align-self: flex-start;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #f7d688;
+}
+
+.hd-wiki-center-gates {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(226, 188, 114, 0.2);
+}
+
+.hd-wiki-gates-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hd-gate-pill-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #cfc2e6;
+  font-size: 11.5px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.hd-gate-pill-btn:hover {
+  background: rgba(244, 207, 126, 0.2);
+  border-color: #f4cf7e;
+  color: #fff;
+}
+
+.hd-gate-pill-btn.is-user-gate {
+  background: rgba(244, 207, 126, 0.25);
+  border-color: #ffd700;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.hd-wiki-user-activations {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 8px 10px;
+  background: rgba(244, 207, 126, 0.08);
+  border-left: 3px solid #f4cf7e;
+  border-radius: 6px;
+}
+
+.hd-wiki-activations-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hd-act-pill {
+  font-size: 11.5px;
+  padding: 2px 7px;
+  border-radius: 4px;
+}
+
+.hd-act-pill.personality {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.hd-act-pill.design {
+  background: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+}
+
+/* Empty State */
+.hd-wiki-empty-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px 16px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px dashed rgba(226, 188, 114, 0.25);
+  border-radius: 12px;
+}
+
+.hd-wiki-empty-icon {
+  font-size: 32px;
+  margin-bottom: 8px;
+}
+
+.hd-wiki-empty-box h4 {
+  margin: 0 0 6px 0;
+  color: #ffd700;
+  font-size: 16px;
+}
+
+.hd-wiki-empty-box p {
+  margin: 0 0 12px 0;
+  color: #d1c4e9;
+  font-size: 13px;
+}
+
+/* Mobile responsive adjustments */
+@media (max-width: 640px) {
+  .hd-nav-tabs {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  
+  .hd-nav-tab {
+    min-height: 40px;
+    font-size: 13.5px;
+    padding: 6px 10px;
+  }
+
+  .hd-wiki-personal-banner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .hd-wiki-personal-toggle-btn {
+    width: 100%;
+    text-align: center;
+  }
+
+  .hd-wiki-categories-bar {
+    gap: 4px;
+  }
+
+  .hd-wiki-cat-btn {
+    padding: 5px 9px;
+    font-size: 12px;
+  }
+
+  .hd-wiki-card-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .hd-wiki-card-badges {
+    align-self: flex-end;
+  }
+}
+
+/* 開發期造型即時選擇器（輕量化、不遮擋主畫面，支援玉皇宮與靈光市集） */
+.dev-avatar-switcher {
+  position: fixed;
+  top: 62px;
+  right: 16px;
+  z-index: 165;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.dev-avatar-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(242, 196, 106, 0.45);
+  background: rgba(24, 18, 16, 0.84);
+  backdrop-filter: blur(8px);
+  color: #f8edd6;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.15s ease;
+}
+
+.dev-avatar-toggle:hover {
+  border-color: rgba(242, 196, 106, 0.85);
+  background: rgba(36, 26, 22, 0.94);
+}
+
+.dev-avatar-caret {
+  font-size: 10px;
+  opacity: 0.78;
+}
+
+.dev-avatar-menu {
+  display: flex;
+  flex-direction: column;
+  min-width: 176px;
+  padding: 5px;
+  border-radius: 12px;
+  border: 1px solid rgba(242, 196, 106, 0.42);
+  background: rgba(22, 17, 15, 0.94);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.48);
+  gap: 3px;
+}
+
+.dev-avatar-menu[hidden] {
+  display: none !important;
+}
+
+.dev-avatar-opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #efe3cc;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.dev-avatar-opt:hover {
+  background: rgba(242, 196, 106, 0.14);
+}
+
+.dev-avatar-opt.is-active {
+  background: rgba(242, 196, 106, 0.24);
+  border-color: rgba(242, 196, 106, 0.65);
+  color: #fff5dc;
+  font-weight: 700;
+}
+
+body.is-numerology-open .dev-avatar-switcher,
+body.is-card-house-open .dev-avatar-switcher,
+body.is-birth-chart-open .dev-avatar-switcher,
+body.is-moon-meditation-open .dev-avatar-switcher {
+  display: none !important;
+}
+
+@media (max-width: 720px) {
+  .dev-avatar-switcher {
+    top: 64px;
+    right: 12px;
+  }
+
+  .dev-avatar-toggle {
+    padding: 5px 10px;
+    font-size: 12px;
+  }
+}
+
+.webgpu-pavilion-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: #0d161d;
+}
+
+.webgpu-pavilion-frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+.webgpu-pavilion-close {
+  position: fixed;
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10000;
+  appearance: none;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(230, 191, 115, 0.55);
+  background: rgba(14, 26, 32, 0.85);
+  color: #f4efe6;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+.webgpu-pavilion-close:hover {
+  border-color: #ffe08a;
+  color: #ffe08a;
+}
+
+
+

@@ -223,15 +223,15 @@ export class TempleRoof3D {
     this.allocatedGeometries.push(dripGeom)
 
     this.tileTubeInstanced = new THREE.InstancedMesh(tubeGeom, this.tilePbrMat, totalTubes)
-    this.tileTubeInstanced.castShadow = true
+    this.tileTubeInstanced.castShadow = false
     this.tileTubeInstanced.receiveShadow = true
 
     this.tileWadangInstanced = new THREE.InstancedMesh(wadangGeom, this.ridgeGoldPbrMat, totalEnds)
-    this.tileWadangInstanced.castShadow = true
+    this.tileWadangInstanced.castShadow = false
     this.tileWadangInstanced.receiveShadow = true
 
     this.tileDripInstanced = new THREE.InstancedMesh(dripGeom, this.tilePbrMat, totalEnds - 1)
-    this.tileDripInstanced.castShadow = true
+    this.tileDripInstanced.castShadow = false
     this.tileDripInstanced.receiveShadow = true
 
     const dummy = new THREE.Object3D()
@@ -286,9 +286,9 @@ export class TempleRoof3D {
     this.tileWadangInstanced.instanceMatrix.needsUpdate = true
     this.tileDripInstanced.instanceMatrix.needsUpdate = true
 
-    this.highDetailGroup.add(this.tileTubeInstanced)
-    this.highDetailGroup.add(this.tileWadangInstanced)
-    this.highDetailGroup.add(this.tileDripInstanced)
+    this.mediumDetailGroup.add(this.tileTubeInstanced)
+    this.mediumDetailGroup.add(this.tileWadangInstanced)
+    this.mediumDetailGroup.add(this.tileDripInstanced)
   }
 
   /**
@@ -334,35 +334,8 @@ export class TempleRoof3D {
     crestMesh.castShadow = true
     this.root.add(crestMesh)
 
-    // (4) 正脊東西兩側立體雙燕尾（單一渾厚流線，向上優美挑起 1.85m，與正脊一體成形，零零散尖刺）
-    for (const tx of [-ridgeLen / 2 + 0.25, ridgeLen / 2 - 0.25]) {
-      const isEast = tx > 0
-      const tailGroup = new THREE.Group()
-      tailGroup.position.set(tx, ridgeY + 0.58, 0)
-
-      // 渾厚流線燕尾主樑（Thick sculpted sweeping swallowtail blade）
-      const curve = new THREE.QuadraticBezierCurve3(
-        new THREE.Vector3(0, 0, 0),
-        new THREE.Vector3(isEast ? 0.65 : -0.65, 0.95, 0),
-        new THREE.Vector3(isEast ? 1.45 : -1.45, 1.85, 0)
-      )
-      const tailTubeGeom = new THREE.TubeGeometry(curve, 20, 0.22, 10, false)
-      this.allocatedGeometries.push(tailTubeGeom)
-      const tailMesh = new THREE.Mesh(tailTubeGeom, this.ridgeGoldPbrMat)
-      tailMesh.castShadow = true
-      tailGroup.add(tailMesh)
-
-      // 燕尾末端外揚立體收口（厚實卷雲收邊，與主樑一體）
-      const finialGeom = new THREE.SphereGeometry(0.24, 10, 8)
-      this.allocatedGeometries.push(finialGeom)
-      const finial = new THREE.Mesh(finialGeom, this.goldPbrMat)
-      finial.position.set(isEast ? 1.45 : -1.45, 1.85, 0)
-      finial.scale.set(1.4, 0.9, 1.0)
-      finial.castShadow = true
-      tailGroup.add(finial)
-
-      this.root.add(tailGroup)
-    }
+    // (4) 正脊東西兩側立體雙燕尾：依指令移除左右兩側斜向金色長圓柱與收口圓球，保留水平主脊與西施脊完整結構
+    // (Left and right slanted golden swallowtail cylinders and finials removed per architectural simplification)
   }
 
   /**
@@ -422,84 +395,15 @@ export class TempleRoof3D {
       this.pagodaGroup.add(flame)
     }
 
-    // (2) 東西兩條超大立體剪黏金龍（長度達 4.8m，立體昂首盤旋）
-    for (const dir of [-1, 1]) {
-      const isEast = dir > 0
-      const dragon = new THREE.Group()
-      dragon.position.set(dir * 2.8, crestCenterY + 0.35, 0)
-
-      // 霸氣張口龍首（朝向中央金塔）
-      const headGroup = new THREE.Group()
-      headGroup.position.set(dir * -0.95, 0.88, 0)
-
-      const skullGeom = new THREE.BoxGeometry(0.65, 0.38, 0.38)
-      this.allocatedGeometries.push(skullGeom)
-      const skull = new THREE.Mesh(skullGeom, this.goldPbrMat)
-      skull.castShadow = true
-
-      const jawGeom = new THREE.BoxGeometry(0.52, 0.20, 0.28)
-      this.allocatedGeometries.push(jawGeom)
-      const jaw = new THREE.Mesh(jawGeom, this.goldPbrMat)
-      jaw.position.set(dir * -0.10, -0.22, 0)
-
-      // 金鹿角（粗壯立體）
-      for (const side of [-1, 1]) {
-        const hornGeom = new THREE.ConeGeometry(0.08, 0.72, 8)
-        this.allocatedGeometries.push(hornGeom)
-        const horn = new THREE.Mesh(hornGeom, this.ridgeGoldPbrMat)
-        horn.position.set(dir * 0.14, 0.45, side * 0.16)
-        horn.rotation.z = isEast ? 0.48 : -0.48
-        horn.rotation.x = side * 0.35
-        headGroup.add(horn)
-      }
-
-      headGroup.add(skull, jaw)
-      dragon.add(headGroup)
-
-      // 壯觀起伏龍身（S 型三段波浪，直徑 0.28m，延展至外側）
-      const bodySegments = 7
-      for (let s = 0; s < bodySegments; s++) {
-        const u = s / (bodySegments - 1)
-        const wave = Math.sin(u * Math.PI * 2) * 0.45
-        const segX = dir * (s * 0.68)
-        const segY = 0.45 + wave
-
-        const segGeom = new THREE.CylinderGeometry(0.18, 0.22, 0.65, 8)
-        segGeom.rotateZ(Math.PI / 2)
-        this.allocatedGeometries.push(segGeom)
-        const seg = new THREE.Mesh(segGeom, this.vermilionPbrMat)
-        seg.position.set(segX, segY, 0)
-        seg.castShadow = true
-
-        // 巨幅金色背鰭（Dorsal Fin Spines）
-        const finGeom = new THREE.ConeGeometry(0.11, 0.42, 5)
-        this.allocatedGeometries.push(finGeom)
-        const fin = new THREE.Mesh(finGeom, this.goldPbrMat)
-        fin.position.set(segX, segY + 0.32, 0)
-        fin.castShadow = true
-
-        dragon.add(seg, fin)
-      }
-
-      // 祥雲底座（穩固承托）
-      for (let c = 0; c < 3; c++) {
-        const cloudGeom = new THREE.SphereGeometry(0.26, 8, 8)
-        this.allocatedGeometries.push(cloudGeom)
-        const cloud = new THREE.Mesh(cloudGeom, this.cutoutMat)
-        cloud.position.set(dir * (0.6 + c * 1.3), 0.14, 0)
-        cloud.scale.set(1.5, 0.8, 1.2)
-        dragon.add(cloud)
-      }
-
-      this.twinDragonsGroup.add(dragon)
-    }
+    // (2) 東西兩條立體剪黏金龍：依指令移除左側與右側祥龍整組（含龍首、龍身、金角、背鰭與底座祥雲），保留中央七寶八角金塔與摩尼寶珠
+    // (Left and right twin dragon sculptures removed per instruction, retaining central pagoda and pearl)
 
     this.root.add(this.pagodaGroup)
     this.root.add(this.twinDragonsGroup)
   }
 
   /**
-   * 5. 四方斜垂脊（Hip Ridges）與整體連貫一體的飛簷牌頭（移除獨立細尖刺）
+   * 5. 四方斜垂脊（Hip Ridges）與整體連貫一體的飛簷牌頭（仙人走獸立體雕飾與簷角印斗完整保留）
    */
   private buildHipRidgesAndCornerBeasts(width: number, depth: number, eaveY: number, peakY: number): void {
     const halfW = width / 2
@@ -537,7 +441,7 @@ export class TempleRoof3D {
           const beast = new THREE.Mesh(beastGeom, this.goldPbrMat)
           beast.position.copy(pt)
           beast.position.y += 0.22
-          beast.castShadow = true
+          beast.castShadow = false
           hipGroup.add(beast)
         }
 
@@ -547,7 +451,7 @@ export class TempleRoof3D {
         const finial = new THREE.Mesh(finialGeom, this.ridgeGoldPbrMat)
         finial.position.copy(endPt)
         finial.scale.set(1.2, 0.85, 1.2)
-        finial.castShadow = true
+        finial.castShadow = false
         hipGroup.add(finial)
 
         this.root.add(hipGroup)
@@ -584,15 +488,15 @@ export class TempleRoof3D {
     const totalBeaks = clusterCount
 
     this.dougongBlockInstanced = new THREE.InstancedMesh(blockGeom, this.goldPbrMat, totalBlocks)
-    this.dougongBlockInstanced.castShadow = true
+    this.dougongBlockInstanced.castShadow = false
     this.dougongBlockInstanced.receiveShadow = true
 
     this.dougongArmInstanced = new THREE.InstancedMesh(armGeom, this.vermilionPbrMat, totalArms)
-    this.dougongArmInstanced.castShadow = true
+    this.dougongArmInstanced.castShadow = false
     this.dougongArmInstanced.receiveShadow = true
 
     this.dougongBeakInstanced = new THREE.InstancedMesh(beakGeom, this.ridgeGoldPbrMat, totalBeaks)
-    this.dougongBeakInstanced.castShadow = true
+    this.dougongBeakInstanced.castShadow = false
     this.dougongBeakInstanced.receiveShadow = true
 
     const dummy = new THREE.Object3D()
@@ -683,7 +587,7 @@ export class TempleRoof3D {
         const corbelGeom = new THREE.BoxGeometry(0.88, 0.45, 0.26)
         this.allocatedGeometries.push(corbelGeom)
         const corbelMesh = new THREE.Mesh(corbelGeom, this.vermilionPbrMat)
-        corbelMesh.castShadow = true
+        corbelMesh.castShadow = false
 
         const tailGeom = new THREE.ConeGeometry(0.18, 0.52, 6)
         this.allocatedGeometries.push(tailGeom)
@@ -704,14 +608,14 @@ export class TempleRoof3D {
       const dropBodyGeom = new THREE.CylinderGeometry(0.16, 0.18, 0.58, 8)
       this.allocatedGeometries.push(dropBodyGeom)
       const dropBody = new THREE.Mesh(dropBodyGeom, this.vermilionPbrMat)
-      dropBody.castShadow = true
+      dropBody.castShadow = false
 
       const lotusHeadGeom = new THREE.SphereGeometry(0.22, 12, 10)
       this.allocatedGeometries.push(lotusHeadGeom)
       const lotusHead = new THREE.Mesh(lotusHeadGeom, this.ridgeGoldPbrMat)
       lotusHead.position.y = -0.34
       lotusHead.scale.set(1, 1.35, 1)
-      lotusHead.castShadow = true
+      lotusHead.castShadow = false
 
       dropGroup.add(dropBody, lotusHead)
       this.highDetailGroup.add(dropGroup)
@@ -752,7 +656,19 @@ export class TempleRoof3D {
   private setShadows(cast: boolean, receive: boolean): void {
     this.root.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
-        obj.castShadow = cast
+        const isMicroDetail =
+          obj === this.tileTubeInstanced ||
+          obj === this.tileWadangInstanced ||
+          obj === this.tileDripInstanced ||
+          obj === this.dougongBlockInstanced ||
+          obj === this.dougongArmInstanced ||
+          obj === this.dougongBeakInstanced ||
+          this.highDetailGroup.children.includes(obj) ||
+          this.highDetailGroup.children.includes((obj as any).parent) ||
+          this.twinDragonsGroup.children.includes(obj) ||
+          this.twinDragonsGroup.children.includes((obj as any).parent)
+
+        obj.castShadow = cast && !isMicroDetail
         obj.receiveShadow = receive
       }
     })

@@ -1,0 +1,24 @@
+{
+  "model": {
+    "model": true,
+    "fallbackVisible": false,
+    "board": true,
+    "mode": "explore",
+    "chessPanel": true,
+    "motion": {
+      "count": 361,
+      "averageMs": 16.659556786728366,
+      "p95Ms": 20.099999994039536,
+      "maxMs": 22.299999997019768,
+      "distance": 1.439432942935312
+    },
+    "errors": []
+  },
+  "fallback": {
+    "model": false,
+    "fallbackVisible": true,
+    "board": true,
+    "mode": "explore",
+    "errors": []
+  }
+}

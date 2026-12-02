@@ -1,6 +1,18 @@
 import * as THREE from 'three'
+import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { Physics } from '../engine/physics'
+import {
+  buildCourtyardWebGpuPavilion,
+  createCourtyardWebGpuSheenOverlay,
+  createTempleGpuAuraParticles,
+  type CourtyardWebGpuPavilion,
+  type TempleGpuAuraSystem,
+} from './pavilion-webgpu-mesh'
 import type { TemplePbrLibrary } from './temple-pbr-materials'
+import { disposeWorldScene } from './world-dispose'
+
+const fairyModelUrl = new URL('../../assets/tianxin-fairy-3d.glb', import.meta.url).href
 
 /**
  * Stage 2A: entrance arch, front courtyard, Tiangong urn and the Tianxin Xiangu consultation pavilion.
@@ -23,6 +35,7 @@ export type BuildContext = {
   roof: (width: number, depth: number, eaveY: number, peakY: number) => THREE.Group
   text: (text: string, fg: string, bg: string) => THREE.MeshBasicMaterial
   pbr?: TemplePbrLibrary
+  registerOccluder?: (obj: THREE.Object3D) => void
 }
 
 const PAL = {
@@ -70,37 +83,182 @@ export interface CourtyardSkyLanternGroup {
 
 export class FrontCourtyard {
   private readonly lanternMats: THREE.MeshStandardMaterial[] = []
+  private webgpuPavilion?: CourtyardWebGpuPavilion
+  private gpuAura?: TempleGpuAuraSystem
   private fairyMesh?: THREE.Mesh
   private fairyBaseY = 0.28
   private readonly skyLanternGroups: CourtyardSkyLanternGroup[] = []
   private readonly playerLanternStandPos = new THREE.Vector3(-12.5, 0, 23.5)
   private playerLanternGroup?: CourtyardSkyLanternGroup
+  readonly sacredPlatformLights: THREE.PointLight[] = []
+  readonly trailLanternLights: THREE.PointLight[] = []
+  private readonly prewarmedLights = new Map<string, THREE.PointLight>()
+  private platGroup?: THREE.Group
+  private readonly taskQueue: { id: string; priority: number; run: () => void }[] = []
 
-  constructor(private readonly c: BuildContext) {
+  setSanctuaryLightsVisible(visible: boolean): void {
+    for (const l of this.sacredPlatformLights) {
+      const orig = l.userData.origIntensity ?? 1.2
+      l.intensity = visible ? orig : 0
+      l.visible = true
+    }
+    for (const l of this.trailLanternLights) {
+      const orig = l.userData.origIntensity ?? 1.45
+      l.intensity = visible ? orig : 0
+      l.visible = true
+    }
+  }
+
+  isProgressiveDone(): boolean {
+    return this.taskQueue.length === 0
+  }
+
+  stepProgressive(budgetMs = 3.5): boolean {
+    const t0 = performance.now()
+    while (this.taskQueue.length > 0) {
+      if (performance.now() - t0 >= budgetMs) {
+        break
+      }
+      const task = this.taskQueue.shift()!
+      task.run()
+    }
+    return this.isProgressiveDone()
+  }
+
+  ensureSacredTrailEssential(budgetMs = 3.5): void {
+    this.taskQueue.sort((a, b) => a.priority - b.priority)
+    this.stepProgressive(budgetMs)
+  }
+
+  flushAll(): void {
+    while (this.taskQueue.length > 0) {
+      const task = this.taskQueue.shift()!
+      task.run()
+    }
+  }
+
+  loadStage2(): void {
+    const s2Ids = new Set(['pond_struct', 'pond_pads_1', 'pond_pads_2', 'pond_flowers', 'shrub_left', 'shrub_right', 'trees_1', 'trees_2', 'trees_3', 'benches'])
+    for (let i = 0; i < this.taskQueue.length; i++) {
+      if (s2Ids.has(this.taskQueue[i].id)) {
+        const [task] = this.taskQueue.splice(i, 1)
+        task.run()
+        i--
+      }
+    }
+  }
+
+  loadStage3(): void {
+    this.flushAll()
+  }
+
+  private initTaskQueue(): void {
+    this.taskQueue.push(
+      { id: 'pond_struct', priority: 10, run: () => this.addLotusPondStructure() },
+      { id: 'pond_pads_1', priority: 10, run: () => this.addLotusFloraPads(0, 27) },
+      { id: 'pond_pads_2', priority: 10, run: () => this.addLotusFloraPads(27, 27) },
+      { id: 'pond_flowers', priority: 10, run: () => this.addLotusFloraFlowers() },
+      { id: 'shrub_left', priority: 10, run: () => this.addPlantingShrubsSide(-1) },
+      { id: 'shrub_right', priority: 10, run: () => this.addPlantingShrubsSide(1) },
+      { id: 'trees_1', priority: 10, run: () => this.addPlantingTreesBatch(0, 4, 10) },
+      { id: 'trees_2', priority: 10, run: () => this.addPlantingTreesBatch(4, 3, 14) },
+      { id: 'trees_3', priority: 10, run: () => this.addPlantingTreesBatch(7, 3, 17) },
+      { id: 'benches', priority: 10, run: () => this.addPlantingBenches() },
+      { id: 'trail_essential', priority: 1, run: () => this.addSacredTrailEssential() },
+      { id: 'trail_road', priority: 2, run: () => this.addSacredTrailRoadDecor() },
+      { id: 'trail_trees_1', priority: 10, run: () => this.addSacredTrailTreesBatch(0, 2) },
+      { id: 'trail_trees_2', priority: 10, run: () => this.addSacredTrailTreesBatch(2, 3) },
+      { id: 'trail_lanterns', priority: 10, run: () => this.addSacredTrailLanterns() },
+      { id: 'plat_steps', priority: 2, run: () => this.addSacredPlatformSteps() },
+      { id: 'plat_rail_1', priority: 10, run: () => this.addSacredPlatformRailingsBatch(0, 14) },
+      { id: 'plat_rail_2', priority: 10, run: () => this.addSacredPlatformRailingsBatch(14, 14) },
+      { id: 'plat_lamps', priority: 10, run: () => this.addSacredPlatformLampTowers() },
+      { id: 'sky_lanterns', priority: 10, run: () => this.addSkyLanterns() },
+    )
+  }
+
+  private initPermanentPointLights(): void {
+    // 1. Lotus pond stone lantern light
+    const { x: pondX, z: pondZ } = LOTUS_POND
+    const rx = 5.2 - 0.55
+    const rz = 3.7 - 0.5
+    const pondLamp = new THREE.PointLight('#ffbe55', 1.0, 7.5, 1.8)
+    pondLamp.position.set(pondX + rx * 0.72, 1.62, pondZ - rz * 0.22)
+    this.c.scene.add(pondLamp)
+    this.prewarmedLights.set('lotus_pond_lantern', pondLamp)
+
+    // 2. Courtyard & Sacred Trail stone lanterns
+    const lanternCoords = [
+      { x: -3.6, z: 19 }, { x: 3.6, z: 19 }, { x: -3.6, z: 39 }, { x: 3.6, z: 39 },
+      { x: -36.0, z: 33.5 }, { x: -36.0, z: 28.5 }, { x: -46.0, z: 33.5 }, { x: -46.0, z: 28.5 },
+    ]
+    for (const { x, z } of lanternCoords) {
+      const key = `lantern_${x.toFixed(1)}_${z.toFixed(1)}`
+      const l = new THREE.PointLight('#ffc060', 1.45, 10.5, 1.8)
+      l.position.set(x, 1.6, z)
+      l.userData.origIntensity = 1.45
+      if (x < -25) {
+        l.intensity = 0
+        this.trailLanternLights.push(l)
+      }
+      this.c.scene.add(l)
+      this.prewarmedLights.set(key, l)
+    }
+
+    // 3. Sacred Platform corner lamp towers
+    const platX = -68.0
+    const platZ = 31.0
+    for (const [dx, dz] of [[-8.8, -8.8], [-8.8, 8.8], [7.5, -8.8], [7.5, 8.8]]) {
+      const key = `plat_lamp_${dx}_${dz}`
+      const lamp = new THREE.PointLight('#ffda7a', 1.2, 14, 1.8)
+      lamp.position.set(platX + dx, 2.99, platZ + dz)
+      lamp.userData.origIntensity = 1.2
+      lamp.intensity = 0
+      lamp.visible = true
+      this.c.scene.add(lamp)
+      this.sacredPlatformLights.push(lamp)
+      this.prewarmedLights.set(key, lamp)
+    }
+
+    // 4. Courtyard sky lanterns point lights
+    for (const key of ['sky_lantern_couple', 'sky_lantern_single', 'sky_lantern_player']) {
+      const lamp = new THREE.PointLight('#ff9436', 0.2, 8.5, 2.0)
+      lamp.position.set(-15, -100, 24)
+      lamp.userData.origIntensity = 0.2
+      lamp.intensity = 0
+      lamp.visible = true
+      this.c.scene.add(lamp)
+      this.prewarmedLights.set(key, lamp)
+    }
+  }
+
+  constructor(private readonly c: BuildContext, immediate = false) {
     this.addGround()
     this.addWalls()
     this.addRoad()
     this.addGateArch()
     this.addScreenWall()
     this.addPavilion()
-    this.addLotusPond()
     this.addGoldFurnace()
-    this.addPlanting()
-    this.addSacredTrailAndPlatform()
-    this.addSkyLanterns()
+    this.initPermanentPointLights()
+    this.initTaskQueue()
+
+    if (immediate) {
+      this.flushAll()
+    }
   }
 
-  private add(mesh: THREE.Object3D, shadow = true): THREE.Object3D {
+  private add(mesh: THREE.Object3D, shadow = false): THREE.Object3D {
     mesh.traverse(o => { if (o instanceof THREE.Mesh) { o.castShadow = shadow; o.receiveShadow = true } })
     this.c.scene.add(mesh)
     return mesh
   }
 
-  private box(w: number, h: number, d: number, color: string | THREE.Material, x: number, y: number, z: number, collide = false, angle = 0): THREE.Mesh {
+  private box(w: number, h: number, d: number, color: string | THREE.Material, x: number, y: number, z: number, collide = false, angle = 0, shadow = collide): THREE.Mesh {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof color === 'string' ? this.c.mat(color) : color)
     m.position.set(x, y, z)
     m.rotation.y = angle
-    this.add(m)
+    this.add(m, shadow)
     if (collide) this.c.physics.addStaticBox(new THREE.Vector3(x, y, z), new THREE.Vector3(w, h, d), angle ? rotY(angle) : undefined)
     return m
   }
@@ -111,6 +269,11 @@ export class FrontCourtyard {
     const floorMat = this.c.pbr ? this.c.pbr.get('courtyardStone', 15, 22) : this.c.mat(PAL.stone, 0.96)
     const floor = this.box(halfX * 2, 0.8, depth, floorMat, 0, -0.42, (front + back) / 2, true)
     floor.castShadow = false
+    // WebGPU TSL 廟埕青石磚微濕月光與燈火反光覆層
+    this.c.scene.add(createCourtyardWebGpuSheenOverlay())
+    // WebGPU Compute Shader 1,500 顆金色／淡藍靈氣浮塵粒子
+    this.gpuAura = createTempleGpuAuraParticles(1500)
+    this.c.scene.add(this.gpuAura.points)
     // Entrance plaza outside the arch, where the visitor first appears.
     const plazaMat = this.c.pbr ? this.c.pbr.get('plinthStone', 7, 2) : this.c.mat(PAL.paving, 0.95)
     const plaza = this.box(26, 0.8, 8, plazaMat, 0, -0.42, front + 4, true)
@@ -179,20 +342,35 @@ export class FrontCourtyard {
     this.c.scene.add(road)
     const lineMat = this.c.pbr ? this.c.pbr.get('plinthStone', 2, 1) : this.c.mat(PAL.roadLine, 0.88)
     const tileGeo = new THREE.BoxGeometry(ROAD_HALF * 2 - 0.1, 0.025, 0.16)
+    const tileGeoms: THREE.BufferGeometry[] = []
     for (let z = end - 1.5; z > start; z -= 3) {
-      const tile = new THREE.Mesh(tileGeo, lineMat)
-      tile.position.set(0, 0.04, z)
-      tile.receiveShadow = true
-      this.c.scene.add(tile)
+      const g = tileGeo.clone()
+      g.translate(0, 0.04, z)
+      tileGeoms.push(g)
+    }
+    tileGeo.dispose()
+    if (tileGeoms.length > 0) {
+      const mergedTiles = BufferGeometryUtils.mergeGeometries(tileGeoms, false)
+      for (const g of tileGeoms) g.dispose()
+      const tileMesh = new THREE.Mesh(mergedTiles, lineMat)
+      tileMesh.receiveShadow = true
+      this.c.scene.add(tileMesh)
     }
     // Low curb stones along both edges, flush enough to step over (purely visual).
     const curbMat = this.c.pbr ? this.c.pbr.get('plinthStone', 1, 16) : this.c.mat('#b9aa91', 0.9)
+    const curbGeo = new THREE.BoxGeometry(0.22, 0.08, GATE_Z - 1)
+    const curbGeoms: THREE.BufferGeometry[] = []
     for (const side of [-1, 1]) {
-      const curb = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, GATE_Z - 1), curbMat)
-      curb.position.set(side * (ROAD_HALF + 0.12), 0.04, GATE_Z / 2 - 0.5)
-      curb.receiveShadow = true
-      this.c.scene.add(curb)
+      const g = curbGeo.clone()
+      g.translate(side * (ROAD_HALF + 0.12), 0.04, GATE_Z / 2 - 0.5)
+      curbGeoms.push(g)
     }
+    curbGeo.dispose()
+    const mergedCurbs = BufferGeometryUtils.mergeGeometries(curbGeoms, false)
+    for (const g of curbGeoms) g.dispose()
+    const curbMesh = new THREE.Mesh(mergedCurbs, curbMat)
+    curbMesh.receiveShadow = true
+    this.c.scene.add(curbMesh)
   }
 
   /** Three-bay entrance arch. All three bays are walkable; lanterns hang only over the side bays, above 4.2 m. */
@@ -222,26 +400,46 @@ export class FrontCourtyard {
       this.box(3.9, 0.5, 0.85, vermilion, side * 4.3, 5.35, z)
       this.box(4.05, 0.12, 0.94, gold, side * 4.3, 5.08, z)
     }
-    // 山門飛簷斗栱組（共用幾何體實例，強化傳統大木作立體輪廓）
+    // 山門飛簷斗栱組（共用幾何體實例，強化傳統大木作立體輪廓） - Batched with mergeGeometries
     const dgBaseGeo = new THREE.BoxGeometry(0.32, 0.14, 0.32)
     const dgArmGeo = new THREE.BoxGeometry(0.66, 0.12, 0.2)
     const dgBeakGeo = new THREE.BoxGeometry(0.18, 0.12, 0.64)
+    const gateGoldGeoms: THREE.BufferGeometry[] = []
+    const gateVermilionGeoms: THREE.BufferGeometry[] = []
+
     const addGateDougong = (dx: number, dy: number) => {
       for (const faceDir of [-1, 1]) {
-        const dg = new THREE.Group()
-        dg.position.set(dx, dy, z + faceDir * 0.52)
-        const b = new THREE.Mesh(dgBaseGeo, gold)
-        const arm = new THREE.Mesh(dgArmGeo, vermilion)
-        arm.position.y = 0.12
-        const beak = new THREE.Mesh(dgBeakGeo, gold)
-        beak.position.set(0, 0.2, faceDir * 0.12)
-        beak.rotation.x = faceDir * 0.18
-        dg.add(b, arm, beak)
-        this.add(dg)
+        const b = dgBaseGeo.clone()
+        b.translate(dx, dy, z + faceDir * 0.52)
+        gateGoldGeoms.push(b)
+
+        const arm = dgArmGeo.clone()
+        arm.translate(dx, dy + 0.12, z + faceDir * 0.52)
+        gateVermilionGeoms.push(arm)
+
+        const beak = dgBeakGeo.clone()
+        beak.rotateX(faceDir * 0.18)
+        beak.translate(dx, dy + 0.2, z + faceDir * 0.52 + faceDir * 0.12)
+        gateGoldGeoms.push(beak)
       }
     }
     for (const dx of [-1.8, -0.6, 0.6, 1.8]) addGateDougong(dx, 6.32)
     for (const dx of [-5.1, -3.5, 3.5, 5.1]) addGateDougong(dx, 5.5)
+
+    dgBaseGeo.dispose()
+    dgArmGeo.dispose()
+    dgBeakGeo.dispose()
+
+    if (gateGoldGeoms.length > 0) {
+      const mergedGold = BufferGeometryUtils.mergeGeometries(gateGoldGeoms, false)
+      for (const bg of gateGoldGeoms) bg.dispose()
+      this.add(new THREE.Mesh(mergedGold, gold), false)
+    }
+    if (gateVermilionGeoms.length > 0) {
+      const mergedVermilion = BufferGeometryUtils.mergeGeometries(gateVermilionGeoms, false)
+      for (const bg of gateVermilionGeoms) bg.dispose()
+      this.add(new THREE.Mesh(mergedVermilion, vermilion), false)
+    }
 
     const plaque = this.box(3.8, 1.05, 0.24, darkTimber, 0, 5.4, z + 0.5)
     plaque.castShadow = false
@@ -253,11 +451,11 @@ export class FrontCourtyard {
     }
     const mid = this.c.roof(7.4, 2.4, 6.55, 7.9)
     mid.position.set(0, 0, z)
-    this.add(mid)
+    this.add(mid, true)
     for (const side of [-1, 1]) {
       const r = this.c.roof(4.6, 2.0, 5.65, 6.55)
       r.position.set(side * 4.3, 0, z)
-      this.add(r)
+      this.add(r, true)
     }
     // Side-bay lanterns: bottom edge at about 4.4 m, never over the central road.
     for (const side of [-1, 1]) for (const dz of [0.7, -0.7]) this.lantern(side * 4.3, 4.85, z + dz, 0.36)
@@ -356,7 +554,7 @@ export class FrontCourtyard {
     roof.position.set(0, 0, 0)
     screenGroup.add(roof)
 
-    this.add(screenGroup)
+    this.add(screenGroup, true)
     this.c.physics.addStaticBox(new THREE.Vector3(0, 2.1, z), new THREE.Vector3(wallW + 0.8, 4.6, 1.5))
   }
 
@@ -383,58 +581,75 @@ export class FrontCourtyard {
     coreMat.emissiveIntensity = 1.2
     this.lanternMats.push(coreMat)
 
-    // 1. 頂部懸掛金索與吊環
-    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, size * 1.5, 6), gold)
-    cord.position.y = size * 2.0
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(size * 0.14, size * 0.03, 6, 12), gold)
-    ring.position.y = size * 1.35
-    ring.rotation.x = Math.PI / 2
-    g.add(cord, ring)
+    // Merge all gold parts into one geometry: cord, ring, roofEave, 6 filigree posts, baseTray
+    const goldGeoms: THREE.BufferGeometry[] = []
+    const cordGeo = new THREE.CylinderGeometry(0.015, 0.015, size * 1.5, 6)
+    cordGeo.translate(0, size * 2.0, 0)
+    goldGeoms.push(cordGeo)
 
-    // 2. 原神璃月雙層六角飛簷寶頂（Pagoda Roof Cap with Upturned Eaves）
+    const ringGeo = new THREE.TorusGeometry(size * 0.14, size * 0.03, 6, 12)
+    ringGeo.rotateX(Math.PI / 2)
+    ringGeo.translate(0, size * 1.35, 0)
+    goldGeoms.push(ringGeo)
+
+    const eaveGeo = new THREE.CylinderGeometry(size * 0.78, size * 0.62, size * 0.08, 6)
+    eaveGeo.translate(0, size * 0.98, 0)
+    goldGeoms.push(eaveGeo)
+
+    const postR = size * 0.56
+    const basePostGeo = new THREE.CylinderGeometry(size * 0.032, size * 0.032, size * 1.32, 4)
+    for (let i = 0; i < 6; i++) {
+      const ang = (i * Math.PI) / 3
+      const postG = basePostGeo.clone()
+      postG.translate(Math.cos(ang) * postR, size * 0.32, Math.sin(ang) * postR)
+      goldGeoms.push(postG)
+    }
+    basePostGeo.dispose()
+
+    const trayGeo = new THREE.CylinderGeometry(size * 0.65, size * 0.35, size * 0.2, 6)
+    trayGeo.translate(0, -size * 0.42, 0)
+    goldGeoms.push(trayGeo)
+
+    const mergedGold = BufferGeometryUtils.mergeGeometries(goldGeoms, false)
+    for (const bg of goldGeoms) bg.dispose()
+    g.add(new THREE.Mesh(mergedGold, gold))
+
+    // Roof top
     const roofTop = new THREE.Mesh(new THREE.CylinderGeometry(size * 0.18, size * 0.76, size * 0.28, 6), darkWood)
     roofTop.position.y = size * 1.14
-    const roofEave = new THREE.Mesh(new THREE.CylinderGeometry(size * 0.78, size * 0.62, size * 0.08, 6), gold)
-    roofEave.position.y = size * 0.98
-    g.add(roofTop, roofEave)
+    g.add(roofTop)
 
-    // 3. 六角透光絹紗燈膽與明耀靈心（Silk Chamber & Luminous Core）
+    // Body & Inner Core
     const body = new THREE.Mesh(new THREE.CylinderGeometry(size * 0.58, size * 0.52, size * 1.28, 6), silkMat)
     body.position.y = size * 0.32
     const innerCore = new THREE.Mesh(new THREE.CylinderGeometry(size * 0.26, size * 0.26, size * 0.85, 6), coreMat)
     innerCore.position.y = size * 0.32
     g.add(body, innerCore)
 
-    // 4. 六方金雕護框立柱（Corner Filigree Posts）
-    const postR = size * 0.56
-    for (let i = 0; i < 6; i++) {
-      const ang = (i * Math.PI) / 3
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(size * 0.032, size * 0.032, size * 1.32, 4), gold)
-      post.position.set(Math.cos(ang) * postR, size * 0.32, Math.sin(ang) * postR)
-      g.add(post)
-    }
-
-    // 5. 下方蓮華雕花托底（Hexagonal Lotus Bracket Base）
-    const baseTray = new THREE.Mesh(new THREE.CylinderGeometry(size * 0.65, size * 0.35, size * 0.2, 6), gold)
-    baseTray.position.y = -size * 0.42
+    // Bead
     const jadeBeadMat = this.c.mat('#3fa878', 0.3, 0.4)
     const bead = new THREE.Mesh(new THREE.DodecahedronGeometry(size * 0.14), jadeBeadMat)
     bead.position.y = -size * 0.58
-    g.add(baseTray, bead)
+    g.add(bead)
 
-    // 6. 三束飄逸垂墜紅金流蘇（Flowing Silk Tassels）
+    // Merge 3 tassels into one geometry
     const tasselMat = this.c.mat('#d03628', 0.7)
-    const centerTassel = new THREE.Mesh(new THREE.ConeGeometry(size * 0.16, size * 0.95, 6), tasselMat)
-    centerTassel.position.y = -size * 1.1
-    centerTassel.rotation.x = Math.PI
-    g.add(centerTassel)
+    const tasselGeoms: THREE.BufferGeometry[] = []
+    const centerTasselGeo = new THREE.ConeGeometry(size * 0.16, size * 0.95, 6)
+    centerTasselGeo.rotateX(Math.PI)
+    centerTasselGeo.translate(0, -size * 1.1, 0)
+    tasselGeoms.push(centerTasselGeo)
+
     for (const sideAng of [-0.4, 0.4]) {
-      const sideTassel = new THREE.Mesh(new THREE.ConeGeometry(size * 0.1, size * 0.65, 5), tasselMat)
-      sideTassel.position.set(Math.sin(sideAng) * size * 0.22, -size * 0.92, Math.cos(sideAng) * size * 0.22)
-      sideTassel.rotation.x = Math.PI
-      sideTassel.rotation.z = sideAng * 0.35
-      g.add(sideTassel)
+      const sideGeo = new THREE.ConeGeometry(size * 0.1, size * 0.65, 5)
+      sideGeo.rotateX(Math.PI)
+      sideGeo.rotateZ(sideAng * 0.35)
+      sideGeo.translate(Math.sin(sideAng) * size * 0.22, -size * 0.92, Math.cos(sideAng) * size * 0.22)
+      tasselGeoms.push(sideGeo)
     }
+    const mergedTassels = BufferGeometryUtils.mergeGeometries(tasselGeoms, false)
+    for (const tg of tasselGeoms) tg.dispose()
+    g.add(new THREE.Mesh(mergedTassels, tasselMat))
 
     // 7. 廣角暖金環境光輝
     if (size >= 0.22) {
@@ -446,397 +661,74 @@ export class FrontCourtyard {
   }
 
   /**
-   * 台灣傳統宮廟風格問事／擲筊亭：天心仙姑亭 (Tianxin Fairy Divination Pavilion)
-   *
-   * 1. 神壇核心：仙姑法相立於木雕蓮花神座之上（全上半身與面容清晰可見），前方配置低矮朱紅雕花供桌。
-   *    桌上陳設：朱砂銅香爐（飄起輕柔香煙）、紅木籤筒、一對紅木聖筊、成對小型供燈、傳統象棋卦盤。
-   *    神像背後立有厚重大木雕如意雲紋背屏，阻絕背景干擾，形成莊嚴神龕焦點。
-   * 2. 四柱與結構：維持小型四柱亭尺度，四柱皆配置青石覆盆石柱礎、朱紅柱身與金色柱頭雀替；
-   *    三面配置厚實朱紅木欄杆（含如意雲紋雕花），正面寬敞全開。
-   *    亭底設置 28cm 灰白石台基，前側配置兩階精緻踏步與抱鼓石。
-   * 3. 屋頂：單層深綠琉璃攢尖亭頂，具備實體 3D 筒瓦隴、金色瓦當與滴水牙子，四角飛簷微翹，中央立三疊鎏金寶頂；
-   *    簷下配設大額枋與一斗三升斗拱系統。
-   * 4. 匾額與燈光：簷下正中央配置「天心仙姑」金字深框匾額；正面成對懸掛宮燈由金屬鏈牢固吊掛（絕無漂浮）；
-   *    全亭採用柔暖橘金光照亮神案與仙姑臉龐，溫潤祥和。
+   * WebGPU 八角重簷歇山式《天心仙姑問事亭》(Tianxin Immortal Pavilion)
+   * 無縫整合至玉皇宮廣場對應座標 (PAVILION = (-12, 0, 30))，正面三階青石台階朝向 +X 主石板道。
+   * 內含實木問事案桌、暗金刺繡桌圍、花梨木象棋盤與 32 枚立體象棋子、八角 TSL 絹面宮燈與亭後翠竹。
    */
   private addPavilion(): void {
     const { x: cx, z: cz } = PAVILION
-    const podW = 5.0
-    const podH = 0.28
-    const span = 1.85
-    const postH = 3.10
-
-    const red = this.c.mat(PAL.red, 0.72)
     const wood = this.c.mat(PAL.wood, 0.82)
-    const darkMahogany = this.c.mat('#2c170f', 0.85)
-    const gold = this.c.mat(PAL.gold, 0.38, 0.3)
-    const stone = this.c.mat('#a59d8f', 0.92)
-    const stonePlinth = this.c.mat('#8a8274', 0.94)
-    const emeraldGlaze = this.c.mat('#224734', 0.52, 0.28)
-    const darkGlaze = this.c.mat('#183526', 0.6)
-    const bronze = this.c.mat('#5a4732', 0.45, 0.35)
 
-    // 1. 低矮灰白石台基 (Low Stone Podium)
-    const podiumGeo = new THREE.BoxGeometry(podW, podH, podW)
-    const podium = new THREE.Mesh(podiumGeo, stone)
-    podium.position.set(cx, podH / 2, cz)
-    podium.receiveShadow = true
-    this.add(podium)
-    this.c.physics.addStaticBox(new THREE.Vector3(cx, podH / 2, cz), new THREE.Vector3(podW, podH, podW))
+    // 1. 掛載 WebGPU 原生八角問事亭（TSL 絹面宮燈、InstancedMesh 琉璃瓦與 32 枚象棋子、亭後微風翠竹）
+    const scale = 0.86
+    const pav = buildCourtyardWebGpuPavilion(scale)
+    pav.group.position.set(cx, 0, cz)
+    // 本地正面 (+Z) 旋轉 +Math.PI/2 朝向主石板道 (+X)
+    pav.group.rotation.y = Math.PI / 2
+    this.c.scene.add(pav.group)
+    this.webgpuPavilion = pav
 
-    // 2. 前側兩階踏步 (Front Stone Steps facing +X towards road)
-    const step1 = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.10, 2.4), stone)
-    step1.position.set(cx + podW / 2 + 0.38, 0.05, cz)
-    step1.receiveShadow = true
-    this.add(step1)
-
-    const step2 = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.19, 2.4), stone)
-    step2.position.set(cx + podW / 2 + 0.15, 0.095, cz)
-    step2.receiveShadow = true
-    this.add(step2)
-    this.c.physics.addStaticBox(new THREE.Vector3(cx + podW / 2 + 0.28, 0.10, cz), new THREE.Vector3(0.7, 0.20, 2.4))
-
-    // 兩側抱鼓石 (Drum Stones flanking steps)
-    for (const dz of [-1.28, 1.28]) {
-      const drumBase = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.36, 0.24), stonePlinth)
-      drumBase.position.set(cx + podW / 2 + 0.28, 0.18, cz + dz)
-      const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.18, 16), stone)
-      drum.rotation.z = Math.PI / 2
-      drum.position.set(cx + podW / 2 + 0.35, 0.44, cz + dz)
-      this.add(drumBase)
-      this.add(drum)
+    // 2. 物理碰撞體：八角花崗岩台基＋正面三階踏步（角色可直接踏階走入亭內近看象棋桌與宮燈）
+    const podH = pav.podiumTopY
+    this.c.physics.addStaticBox(new THREE.Vector3(cx, podH / 2, cz), new THREE.Vector3(6.2, podH, 6.2))
+    for (let s = 0; s < 3; s += 1) {
+      const stepH = 0.15 * scale
+      const y = stepH * (s + 0.5)
+      const stepX = cx + (4.05 - s * 0.34) * scale
+      this.c.physics.addStaticBox(new THREE.Vector3(stepX, y, cz), new THREE.Vector3(0.42 * scale, stepH, 2.2 * scale))
     }
 
-    // 亭外石階兩側古樸青石盆栽 (Subdued Bonsai Planters flanking steps)
-    this.lotusPot(cx + podW / 2 + 0.45, cz - 1.85)
-    this.lotusPot(cx + podW / 2 + 0.45, cz + 1.85)
-
-    // 3. 四角立柱與青石柱礎 (Four Corner Pillars & Stone Plinths)
-    const pillarY = podH + 0.22 + postH / 2
-    const pillarCoords: [number, number][] = [
-      [cx + span, cz - span], // Front-Left
-      [cx + span, cz + span], // Front-Right
-      [cx - span, cz - span], // Rear-Left
-      [cx - span, cz + span], // Rear-Right
-    ]
-
-    for (const [px, pz] of pillarCoords) {
-      // 青石覆盆石柱礎
-      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.22, 8), stonePlinth)
-      plinth.position.set(px, podH + 0.11, pz)
-      plinth.receiveShadow = true
-      this.add(plinth)
-
-      // 朱紅圓木柱身
-      const pillarMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.16, postH, 16), red)
-      pillarMesh.position.set(px, pillarY, pz)
-      pillarMesh.castShadow = true
-      pillarMesh.receiveShadow = true
-      this.add(pillarMesh)
-      this.c.physics.addStaticCylinder(new THREE.Vector3(px, pillarY, pz), 0.16, postH)
-
-      // 柱頂金箍
-      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.08, 16), gold)
-      collar.position.set(px, podH + 0.22 + postH - 0.04, pz)
-      this.add(collar)
-
-      // 柱頂櫨斗 (Gilded Head Block)
-      const dou = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.36), red)
-      dou.position.set(px, podH + 0.22 + postH + 0.07, pz)
-      const douCap = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.03, 0.38), gold)
-      douCap.position.set(px, podH + 0.22 + postH + 0.14, pz)
-      this.add(dou)
-      this.add(douCap)
+    // 亭柱與七面美人靠碰撞（保留正面 +X 入口寬敞開放）
+    const colR = 3.45 * scale
+    const colPositions: [number, number][] = []
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i / 8) * Math.PI * 2 + Math.PI / 8
+      // 本地 (sin a, cos a) 經 rotation.y = +PI/2 轉為世界 (cos a, -sin a)
+      const wx = cx + Math.cos(a) * colR
+      const wz = cz - Math.sin(a) * colR
+      colPositions.push([wx, wz])
+      this.c.physics.addStaticCylinder(new THREE.Vector3(wx, podH + 1.4, wz), 0.16, 2.8)
     }
-
-    // 4. 大額枋、普拍枋與雕花雀替 (Architraves & Corbels)
-    const beamY = podH + 0.22 + postH + 0.20
-    const beamSpan = span * 2
-
-    // 四面主額枋
-    const beams = [
-      { pos: [cx + span, beamY, cz], size: [0.18, 0.26, beamSpan + 0.2] }, // Front (+X)
-      { pos: [cx - span, beamY, cz], size: [0.18, 0.26, beamSpan + 0.2] }, // Rear (-X)
-      { pos: [cx, beamY, cz - span], size: [beamSpan + 0.2, 0.26, 0.18] }, // Left (-Z)
-      { pos: [cx, beamY, cz + span], size: [beamSpan + 0.2, 0.26, 0.18] }, // Right (+Z)
-    ]
-    for (const b of beams) {
-      const beamMesh = new THREE.Mesh(new THREE.BoxGeometry(b.size[0], b.size[1], b.size[2]), red)
-      beamMesh.position.set(b.pos[0], b.pos[1], b.pos[2])
-      beamMesh.castShadow = true
-      this.add(beamMesh)
-
-      // 描金回紋飾帶
-      const inlay = new THREE.Mesh(
-        new THREE.BoxGeometry(
-          b.size[0] > 0.3 ? b.size[0] * 0.95 : b.size[0] + 0.02,
-          0.08,
-          b.size[2] > 0.3 ? b.size[2] * 0.95 : b.size[2] + 0.02
-        ),
-        gold
+    for (let i = 0; i < 8; i += 1) {
+      if (i === 7) continue // 正面入口開放
+      const next = (i + 1) % 8
+      const [x1, z1] = colPositions[i]
+      const [x2, z2] = colPositions[next]
+      const mx = (x1 + x2) * 0.5
+      const mz = (z1 + z2) * 0.5
+      const len = Math.hypot(x2 - x1, z2 - z1)
+      const isZAligned = Math.abs(z2 - z1) > Math.abs(x2 - x1)
+      this.c.physics.addStaticBox(
+        new THREE.Vector3(mx, podH + 0.45, mz),
+        new THREE.Vector3(isZAligned ? 0.35 : len * 0.85, 0.9, isZAligned ? len * 0.85 : 0.35),
       )
-      inlay.position.set(b.pos[0], b.pos[1], b.pos[2])
-      this.add(inlay)
     }
 
-    // 柱角雕花雀替托木 (Carved Corbels at all column-beam joints)
-    for (const [px, pz] of pillarCoords) {
-      const corbelDx = px > cx ? -0.32 : 0.32
-      const corbelDz = pz > cz ? -0.32 : 0.32
-
-      const corbelX = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.24, 0.14), red)
-      corbelX.position.set(px + corbelDx, beamY - 0.16, pz)
-      this.add(corbelX)
-
-      const corbelZ = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.24, 0.36), red)
-      corbelZ.position.set(px, beamY - 0.16, pz + corbelDz)
-      this.add(corbelZ)
-    }
-
-    // 簡潔一斗三升斗拱 (Simple Dougong Brackets along the beams)
-    for (const [bx, bz, isX] of [
-      [cx + span, cz, true],
-      [cx - span, cz, true],
-      [cx, cz - span, false],
-      [cx, cz + span, false],
-    ] as const) {
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(isX ? 0.22 : 0.72, 0.10, isX ? 0.72 : 0.22), red)
-      arm.position.set(bx, beamY + 0.18, bz)
-      this.add(arm)
-    }
-
-    // 5. 單層深綠琉璃攢尖亭頂 (Clean Single-Tier Deep Emerald Glazed Roof)
-    const eaveY = beamY + 0.28
-    const apexY = eaveY + 1.45
-    const roofW = podW + 0.9
-
-    // 厚實深色簷口 (Eave Fascia with Gold Wadang Trim)
-    const eaveFascia = new THREE.Mesh(new THREE.BoxGeometry(roofW, 0.14, roofW), darkGlaze)
-    eaveFascia.position.set(cx, eaveY, cz)
-    eaveFascia.castShadow = true
-    this.add(eaveFascia)
-
-    const eaveGoldTrim = new THREE.Mesh(new THREE.BoxGeometry(roofW + 0.04, 0.03, roofW + 0.04), gold)
-    eaveGoldTrim.position.set(cx, eaveY - 0.055, cz)
-    this.add(eaveGoldTrim)
-
-    // 四角攢尖深綠琉璃屋頂主體 (Pure Emerald Pyramidal Glazed Roof - No black bars, no antennas)
-    const roofGeo = new THREE.ConeGeometry((roofW * Math.SQRT2) / 2, 1.45, 4)
-    const roofMesh = new THREE.Mesh(roofGeo, emeraldGlaze)
-    roofMesh.position.set(cx, eaveY + 0.725, cz)
-    roofMesh.rotation.y = Math.PI / 4 // Rotate 45 deg so flat slopes face X and Z
-    roofMesh.castShadow = true
-    roofMesh.receiveShadow = true
-    this.add(roofMesh)
-
-    // 中央三疊鎏金寶頂 (Gilded Triple Gourd Pagoda Finial)
-    const finialGroup = new THREE.Group()
-    finialGroup.position.set(cx, apexY, cz)
-
-    const lotusBase = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.44, 0.14, 12), gold)
-    lotusBase.position.y = 0.07
-
-    const lowerGourd = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), gold)
-    lowerGourd.position.y = 0.28
-    lowerGourd.scale.set(1, 0.9, 1)
-
-    const gourdWaist = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.024, 6, 16), red)
-    gourdWaist.rotation.x = Math.PI / 2
-    gourdWaist.position.y = 0.42
-
-    const upperGourd = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), gold)
-    upperGourd.position.y = 0.56
-
-    const jewelCap = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.26, 8), gold)
-    jewelCap.position.y = 0.76
-
-    finialGroup.add(lotusBase, lowerGourd, gourdWaist, upperGourd, jewelCap)
-    this.add(finialGroup)
-
-    // 6. 厚實朱紅木欄杆與木雕背屏 (Balustrades & Altar Back Screen)
-    const railH = 0.76
-    const railY = podH + railH / 2
-
-    // 左 (-Z) 與 右 (+Z) 厚實雕花欄杆
-    for (const rz of [cz - span, cz + span]) {
-      const railBox = new THREE.Mesh(new THREE.BoxGeometry(beamSpan - 0.35, 0.10, 0.12), red)
-      railBox.position.set(cx, podH + railH, rz)
-      const railLow = new THREE.Mesh(new THREE.BoxGeometry(beamSpan - 0.35, 0.08, 0.12), red)
-      railLow.position.set(cx, podH + 0.12, rz)
-      this.add(railBox)
-      this.add(railLow)
-
-      for (let i = -3; i <= 3; i += 1) {
-        const bal = new THREE.Mesh(new THREE.BoxGeometry(0.07, railH - 0.18, 0.07), darkMahogany)
-        bal.position.set(cx + (i / 4) * (span - 0.35), podH + railH / 2, rz)
-        this.add(bal)
-      }
-      this.c.physics.addStaticBox(new THREE.Vector3(cx, railY, rz), new THREE.Vector3(beamSpan - 0.2, railH, 0.25))
-    }
-
-    // 後側 (-X) 欄杆 (位於背屏兩側)
-    for (const dz of [-1.35, 1.35]) {
-      const rearRail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.10, 0.85), red)
-      rearRail.position.set(cx - span, podH + railH, cz + dz)
-      const rearLow = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.85), red)
-      rearLow.position.set(cx - span, podH + 0.12, cz + dz)
-      this.add(rearRail)
-      this.add(rearLow)
-      for (let i = -1; i <= 1; i += 1) {
-        const bal = new THREE.Mesh(new THREE.BoxGeometry(0.07, railH - 0.18, 0.07), darkMahogany)
-        bal.position.set(cx - span, podH + railH / 2, cz + dz + (i * 0.24))
-        this.add(bal)
-      }
-      this.c.physics.addStaticBox(new THREE.Vector3(cx - span, railY, cz + dz), new THREE.Vector3(0.25, railH, 0.95))
-    }
-
-    // 7. 灰石圓桌、象棋盤與四張圓凳 (VER 3.74 前簡易問事配置，桌面高度調整為 Y=0.88 避免遮擋仙姑)
-    const deg = Math.PI / 180
-    const tableMat = this.c.mat('#aaa08c', 0.9)
-
-    // 灰石圓桌 (Stone Table: CylinderGeometry(0.75, 0.55, 0.60, 16)，桌面高度降至 Y=0.88)
-    const tableH = 0.60
-    const tableY = podH + tableH / 2
-    const table = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.55, tableH, 16), tableMat)
-    table.position.set(cx, tableY, cz)
-    table.castShadow = true
-    table.receiveShadow = true
-    this.add(table)
-    this.c.physics.addStaticCylinder(new THREE.Vector3(cx, tableY, cz), 0.75, tableH)
-
-    // 象棋盤 (Chessboard: BoxGeometry(1.0, 0.04, 1.1), name = 'chessboard')
-    const boardTopY = podH + tableH
-    const board = new THREE.Mesh(
-      new THREE.BoxGeometry(1.0, 0.04, 1.1),
-      new THREE.MeshStandardMaterial({ map: this.boardTexture(), roughness: 0.75 })
+    // 中央問事案桌碰撞體（避免角色穿模棋盤桌）
+    this.c.physics.addStaticBox(
+      new THREE.Vector3(cx + 0.05 * scale, podH + 0.39 * scale, cz),
+      new THREE.Vector3(0.68 * scale, 0.78 * scale, 1.6 * scale),
     )
-    board.position.set(cx, boardTopY + 0.02, cz)
-    board.name = 'chessboard'
-    board.castShadow = true
-    board.receiveShadow = true
-    this.add(board, false)
 
-    // 五顆棋子 (Five Chess Pieces: center red, left dark, right red, front dark, rear red)
-    const pieces: [number, number, string][] = [
-      [0, 0, PAL.red],
-      [-0.26, 0, '#34302a'],
-      [0.26, 0, PAL.red],
-      [0, -0.3, '#34302a'],
-      [0, 0.3, PAL.red],
-    ]
-    for (const [dx, dz, color] of pieces) {
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.09, 0.05, 14), this.c.mat('#e8d7b0', 0.6))
-      p.position.set(cx + dx, boardTopY + 0.04 + 0.025, cz + dz)
-      p.castShadow = true
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.012, 4, 14), this.c.mat(color, 0.5))
-      ring.rotation.x = Math.PI / 2
-      ring.position.set(cx + dx, boardTopY + 0.04 + 0.05 + 0.005, cz + dz)
-      ring.castShadow = true
-      this.add(p, false)
-      this.add(ring, false)
-    }
+    // 3. 亭外石階兩側古樸青石盆栽
+    this.lotusPot(cx + 3.65, cz - 1.75)
+    this.lotusPot(cx + 3.65, cz + 1.75)
 
-    // 四張灰石圓凳 (Four Stone Stools: CylinderGeometry(0.24, 0.2, 0.45, 12), distributed at 45°, 135°, 225°, 315°, radius 1.3m)
-    for (let k = 0; k < 4; k += 1) {
-      const a = (45 + k * 90) * deg
-      const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.45, 12), tableMat)
-      stool.position.set(cx + Math.cos(a) * 1.3, podH + 0.45 / 2, cz + Math.sin(a) * 1.3)
-      stool.castShadow = true
-      stool.receiveShadow = true
-      this.add(stool)
-    }
-
-    // 棋盤與石桌專屬潔白明亮聚光與御台漫射光
-    const tableLight = new THREE.PointLight('#ffffff', 1.6, 5.0, 1.8)
-    tableLight.position.set(cx, podH + 1.5, cz)
-    this.c.scene.add(tableLight)
-
-    const floorLight = new THREE.PointLight('#ffe4a0', 1.8, 6.0, 1.6)
-    floorLight.position.set(cx, podH + 0.2, cz)
-    this.c.scene.add(floorLight)
-
-    // 8. 仙姑法相神案安裝 (Tianxin Fairy)
+    // 4. 仙姑法相安裝（立於八角亭台基上、象棋問事案桌後方，面向 +X 主石板道）
+    this.fairyBaseY = podH
     this.addTianxinFairy(cx, cz)
 
-    // 9. 匾額與成對懸掛宮燈 (Plaque & Symmetrical Palace Lanterns)
-    const plaqueX = cx + span + 0.08
-    const plaqueY = beamY + 0.02
-    const plaqueFrame = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.48, 1.52), darkMahogany)
-    plaqueFrame.position.set(plaqueX, plaqueY, cz)
-    this.add(plaqueFrame, false)
-
-    const plaqueGoldBorder = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.44, 1.48), gold)
-    plaqueGoldBorder.position.set(plaqueX, plaqueY, cz)
-    this.add(plaqueGoldBorder, false)
-
-    const plaqueFace = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 0.38), this.c.text('天 心 仙 姑', '#f5d68d', '#2e1910'))
-    plaqueFace.position.set(plaqueX + 0.045, plaqueY, cz)
-    plaqueFace.rotation.y = Math.PI / 2
-    this.c.scene.add(plaqueFace)
-
-    const plaqueGlow = new THREE.PointLight('#ffe4a8', 1.1, 4.0, 1.8)
-    plaqueGlow.position.set(plaqueX + 0.55, plaqueY - 0.05, cz)
-    this.c.scene.add(plaqueGlow)
-
-    // 正面成對懸掛宮燈 (縮小至約 48%，改由亭簷短鏈精巧懸掛)
-    for (const dz of [-span + 0.35, span - 0.35]) {
-      const lx = cx + span + 0.04
-      const lz = cz + dz
-      const lTopY = beamY + 0.16
-
-      const lanternGroup = new THREE.Group()
-      lanternGroup.position.set(lx, lTopY, lz)
-
-      const hook = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.005, 6, 10), bronze)
-      hook.rotation.y = Math.PI / 2
-      hook.position.y = -0.02
-      lanternGroup.add(hook)
-
-      for (let c = 0; c < 2; c += 1) {
-        const link = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.004, 4, 8), bronze)
-        link.position.y = -0.04 - c * 0.022
-        link.rotation.y = c % 2 === 0 ? 0 : Math.PI / 2
-        lanternGroup.add(link)
-      }
-
-      const chainDrop = 0.08
-
-      const roofCap = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.13, 0.045, 8), red)
-      roofCap.position.y = -chainDrop - 0.022
-      lanternGroup.add(roofCap)
-
-      const silkMat = this.c.mat('#fff0c4', 0.25)
-      silkMat.emissive.set('#ff9e3b')
-      silkMat.emissiveIntensity = 0.85
-      this.lanternMats.push(silkMat)
-
-      const silkBody = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.10, 0.18, 8), silkMat)
-      silkBody.position.y = -chainDrop - 0.12
-      lanternGroup.add(silkBody)
-
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.008, 6, 16), gold)
-      rim.rotation.x = Math.PI / 2
-      rim.position.y = -chainDrop - 0.035
-      lanternGroup.add(rim)
-
-      const botCap = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.11, 6), red)
-      botCap.rotation.x = Math.PI
-      botCap.position.y = -chainDrop - 0.25
-      lanternGroup.add(botCap)
-
-      this.add(lanternGroup)
-
-      const lanternLight = new THREE.PointLight('#ffaa48', 0.55, 3.2, 1.8)
-      lanternLight.position.set(lx, lTopY - chainDrop - 0.12, lz)
-      this.c.scene.add(lanternLight)
-    }
-
-    // 10. 亭頂內部柔暖金光漫射 (Ceiling Light)
-    const ceilingLight = new THREE.PointLight('#ffc878', 0.85, 4.8, 1.8)
-    ceilingLight.position.set(cx, beamY + 0.35, cz)
-    this.c.scene.add(ceilingLight)
-
-    // 11. 步道入口立地告示木牌 (Signboard near Road)
+    // 5. 步道入口立地告示木牌 (Signboard near Road)
     const sign = new THREE.Group()
     sign.position.set(-4.0, 0, 35.5)
     const signPostH = 1.58
@@ -884,26 +776,46 @@ export class FrontCourtyard {
 
     const loader = new THREE.TextureLoader()
     const applyFairy = (tex: THREE.Texture) => {
+      if (mesh.parent !== this.c.scene) { tex.dispose(); return }
       tex.colorSpace = THREE.SRGBColorSpace
       mat.map = tex
       mat.needsUpdate = true
     }
     loader.load('./assets/tianxin-fairy.webp', applyFairy)
-  }
 
-  private boardTexture(): THREE.CanvasTexture {
-    const cv = document.createElement('canvas')
-    cv.width = 256; cv.height = 280
-    const g = cv.getContext('2d')!
-    g.fillStyle = '#d9c08b'; g.fillRect(0, 0, 256, 280)
-    g.strokeStyle = '#6b4a2c'; g.lineWidth = 3
-    const x0 = 24, y0 = 22, dx = 26, dy = 26
-    for (let i = 0; i < 9; i += 1) { g.beginPath(); g.moveTo(x0 + i * dx, y0); g.lineTo(x0 + i * dx, y0 + 9 * dy); g.stroke() }
-    for (let j = 0; j < 10; j += 1) { g.beginPath(); g.moveTo(x0, y0 + j * dy); g.lineTo(x0 + 8 * dx, y0 + j * dy); g.stroke() }
-    g.fillStyle = '#d9c08b'; g.fillRect(x0 + 2, y0 + 4 * dy + 2, 8 * dx - 4, dy - 4)
-    const t = new THREE.CanvasTexture(cv)
-    t.colorSpace = THREE.SRGBColorSpace
-    return t
+    // Keep the original standee until the model has loaded successfully.
+    new GLTFLoader().load(fairyModelUrl, gltf => {
+      const discardModel = () => {
+        const scratch = new THREE.Scene()
+        scratch.add(gltf.scene)
+        disposeWorldScene(scratch)
+      }
+      if (mesh.parent !== this.c.scene) {
+        discardModel()
+        return
+      }
+      const model = gltf.scene
+      const bounds = new THREE.Box3().setFromObject(model)
+      const height = bounds.getSize(new THREE.Vector3()).y
+      if (!Number.isFinite(height) || height <= 0) {
+        discardModel()
+        console.warn('仙姑模型尺寸無效，保留原有立繪。')
+        return
+      }
+      model.scale.setScalar(fairyH / height)
+      bounds.setFromObject(model)
+      const center = bounds.getCenter(new THREE.Vector3())
+      model.position.set(cx - 1.35 - center.x, this.fairyBaseY - bounds.min.y, cz - center.z)
+      model.name = 'tianxin-fairy-3d'
+      model.traverse(object => {
+        if (object instanceof THREE.Mesh) {
+          object.castShadow = true
+          object.receiveShadow = true
+        }
+      })
+      this.c.scene.add(model)
+      mesh.visible = false
+    }, undefined, error => console.warn('仙姑模型載入失敗，保留原有立繪。', error))
   }
 
   private lotusPot(x: number, z: number): void {
@@ -930,52 +842,46 @@ export class FrontCourtyard {
     const f = new THREE.Group()
     f.position.set(x, y, z)
     const petalMat = this.c.mat(color, 0.6)
+    const geoms: THREE.BufferGeometry[] = []
+
     // Outer petals (6 petals, spreading)
+    const baseOuter = new THREE.SphereGeometry(s, 8, 6)
     for (let i = 0; i < 6; i += 1) {
-      const p = new THREE.Mesh(new THREE.SphereGeometry(s, 8, 6), petalMat)
+      const g = baseOuter.clone()
       const a = (i / 6) * Math.PI * 2
-      p.scale.set(0.48, 0.92, 0.28)
-      p.position.set(Math.cos(a) * s * 0.6, s * 0.55, Math.sin(a) * s * 0.6)
-      p.rotation.set(Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.55)
-      f.add(p)
+      const m = new THREE.Matrix4()
+      const rot = new THREE.Euler(Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.55)
+      const pos = new THREE.Vector3(Math.cos(a) * s * 0.6, s * 0.55, Math.sin(a) * s * 0.6)
+      const scale = new THREE.Vector3(0.48, 0.92, 0.28)
+      m.compose(pos, new THREE.Quaternion().setFromEuler(rot), scale)
+      g.applyMatrix4(m)
+      geoms.push(g)
     }
+    baseOuter.dispose()
+
     // Inner petals (5 petals, upright cup)
+    const baseInner = new THREE.SphereGeometry(s * 0.85, 8, 6)
     for (let i = 0; i < 5; i += 1) {
-      const p = new THREE.Mesh(new THREE.SphereGeometry(s * 0.85, 8, 6), petalMat)
+      const g = baseInner.clone()
       const a = (i / 5) * Math.PI * 2 + 0.35
-      p.scale.set(0.42, 0.88, 0.26)
-      p.position.set(Math.cos(a) * s * 0.38, s * 0.65, Math.sin(a) * s * 0.38)
-      p.rotation.set(Math.sin(a) * 0.32, 0, -Math.cos(a) * 0.32)
-      f.add(p)
+      const m = new THREE.Matrix4()
+      const rot = new THREE.Euler(Math.sin(a) * 0.32, 0, -Math.cos(a) * 0.32)
+      const pos = new THREE.Vector3(Math.cos(a) * s * 0.38, s * 0.65, Math.sin(a) * s * 0.38)
+      const scale = new THREE.Vector3(0.42, 0.88, 0.26)
+      m.compose(pos, new THREE.Quaternion().setFromEuler(rot), scale)
+      g.applyMatrix4(m)
+      geoms.push(g)
     }
+    baseInner.dispose()
+
+    const mergedPetals = BufferGeometryUtils.mergeGeometries(geoms, false)
+    for (const bg of geoms) bg.dispose()
+    f.add(new THREE.Mesh(mergedPetals, petalMat))
+
     const heart = new THREE.Mesh(new THREE.SphereGeometry(s * 0.35, 8, 6), this.c.mat('#e8c35c', 0.5))
     heart.position.y = s * 0.55
     f.add(heart)
     return f
-  }
-
-  private lotusBud(x: number, y: number, z: number, s: number, color = '#ea91a3'): THREE.Group {
-    const g = new THREE.Group()
-    g.position.set(x, y, z)
-    const budMat = this.c.mat(color, 0.6)
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(s * 0.45, s * 1.3, 8), budMat)
-    cone.position.y = s * 0.65
-    const base = new THREE.Mesh(new THREE.SphereGeometry(s * 0.42, 8, 6), this.c.mat(PAL.lotusPad, 0.7))
-    base.position.y = s * 0.2
-    g.add(cone, base)
-    return g
-  }
-
-  private lotusSeedpod(x: number, y: number, z: number, s: number): THREE.Group {
-    const g = new THREE.Group()
-    g.position.set(x, y, z)
-    const pod = new THREE.Mesh(new THREE.CylinderGeometry(s * 0.55, s * 0.24, s * 0.7, 8), this.c.mat('#728a42', 0.6))
-    pod.position.y = s * 0.4
-    const top = new THREE.Mesh(new THREE.CircleGeometry(s * 0.52, 8), this.c.mat('#a4a046', 0.5))
-    top.rotation.x = -Math.PI / 2
-    top.position.y = s * 0.75
-    g.add(pod, top)
-    return g
   }
 
   /**
@@ -985,7 +891,7 @@ export class FrontCourtyard {
    * 盛開著 28 朵千姿百態的仙蓮（粉紅盛開荷花、聖潔出水白蓮、胭脂艷紅蓮、亭亭玉立荷苞與如意蓮蓬）。
    * 池畔點綴天然太湖石假山與水榭石燈籠，夜幕降臨散發水面溫潤微光。
    */
-  private addLotusPond(): void {
+  private addLotusPondStructure(): void {
     const { x, z } = LOTUS_POND
     const rx = 5.2
     const rz = 3.7
@@ -1023,30 +929,48 @@ export class FrontCourtyard {
     rim.position.y = 0.46
     g.add(rim)
 
-    // 2. 16 Carved Stone Baluster Posts (漢白玉望柱與雕花柱頭)
+    // 2. 16 Carved Stone Baluster Posts (漢白玉望柱與雕花柱頭) - Batched with mergeGeometries
     const postCount = 16
+    const baseGeoms: THREE.BufferGeometry[] = []
+    const marbleGeoms: THREE.BufferGeometry[] = []
+    const goldGeoms: THREE.BufferGeometry[] = []
+    const panelGeoms: THREE.BufferGeometry[] = []
+
+    const boxBaseGeo = new THREE.BoxGeometry(0.24, 0.24, 0.24)
+    const boxColGeo = new THREE.BoxGeometry(0.18, 0.38, 0.18)
+    const finialBaseGeo = new THREE.CylinderGeometry(0.12, 0.08, 0.08, 8)
+    const sphereFinialGeo = new THREE.SphereGeometry(0.1, 8, 6)
+
     for (let i = 0; i < postCount; i += 1) {
       const a = (i / postCount) * Math.PI * 2
       const px = Math.cos(a) * (rx + 0.12)
       const pz = Math.sin(a) * (rz + 0.12)
-      const post = new THREE.Group()
-      post.position.set(px, 0, pz)
 
       // Post pedestal
-      const pBase = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.24), stoneWall)
-      pBase.position.y = 0.32
+      const bG = boxBaseGeo.clone()
+      bG.translate(px, 0.32, pz)
+      baseGeoms.push(bG)
+
       // Post column
-      const pCol = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.38, 0.18), whiteMarble)
-      pCol.position.y = 0.58
-      // Lotus finial (蓮花苞柱頭)
-      const finialBase = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.08, 0.08, 8), this.c.mat(PAL.gold, 0.5, 0.3))
-      finialBase.position.y = 0.81
-      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), whiteMarble)
-      finial.scale.set(0.9, 1.3, 0.9)
-      finial.position.y = 0.92
-      post.add(pBase, pCol, finialBase, finial)
-      g.add(post)
+      const colG = boxColGeo.clone()
+      colG.translate(px, 0.58, pz)
+      marbleGeoms.push(colG)
+
+      // Lotus finial base
+      const fbG = finialBaseGeo.clone()
+      fbG.translate(px, 0.81, pz)
+      goldGeoms.push(fbG)
+
+      // Lotus finial sphere
+      const fG = sphereFinialGeo.clone()
+      fG.scale(0.9, 1.3, 0.9)
+      fG.translate(px, 0.92, pz)
+      marbleGeoms.push(fG)
     }
+    boxBaseGeo.dispose()
+    boxColGeo.dispose()
+    finialBaseGeo.dispose()
+    sphereFinialGeo.dispose()
 
     // Balustrade panels (中間雕石欄板)
     for (let i = 0; i < postCount; i += 1) {
@@ -1060,11 +984,27 @@ export class FrontCourtyard {
       const mz = (p1z + p2z) / 2
       const segLen = Math.hypot(p2x - p1x, p2z - p1z)
       const segAngle = Math.atan2(p2z - p1z, p2x - p1x)
-      const panel = new THREE.Mesh(new THREE.BoxGeometry(segLen, 0.28, 0.1), this.c.mat('#cfc6b5', 0.8))
-      panel.position.set(mx, 0.44, mz)
-      panel.rotation.y = -segAngle
-      g.add(panel)
+      const pG = new THREE.BoxGeometry(segLen, 0.28, 0.1)
+      pG.rotateY(-segAngle)
+      pG.translate(mx, 0.44, mz)
+      panelGeoms.push(pG)
     }
+
+    const mergedBase = BufferGeometryUtils.mergeGeometries(baseGeoms, false)
+    for (const bg of baseGeoms) bg.dispose()
+    g.add(new THREE.Mesh(mergedBase, stoneWall))
+
+    const mergedMarble = BufferGeometryUtils.mergeGeometries(marbleGeoms, false)
+    for (const mg of marbleGeoms) mg.dispose()
+    g.add(new THREE.Mesh(mergedMarble, whiteMarble))
+
+    const mergedGold = BufferGeometryUtils.mergeGeometries(goldGeoms, false)
+    for (const gg of goldGeoms) gg.dispose()
+    g.add(new THREE.Mesh(mergedGold, this.c.mat(PAL.gold, 0.5, 0.3)))
+
+    const mergedPanels = BufferGeometryUtils.mergeGeometries(panelGeoms, false)
+    for (const pg of panelGeoms) pg.dispose()
+    g.add(new THREE.Mesh(mergedPanels, this.c.mat('#cfc6b5', 0.8)))
 
     // 3. Taihu Scholar Stones (太湖石假山景觀) & Waterside Lantern
     const rockMat = this.c.mat('#6e655a', 0.92)
@@ -1097,9 +1037,11 @@ export class FrontCourtyard {
     lanternFinial.position.set(rx * 0.72, 1.98, -rz * 0.22)
     g.add(lanternBase, lanternWindow, lanternRoof, lanternFinial)
 
-    const lanternLight = new THREE.PointLight('#ffbe55', 1.0, 7.5, 1.8)
-    lanternLight.position.set(rx * 0.72, 1.62, -rz * 0.22)
-    g.add(lanternLight)
+    if (!this.prewarmedLights.has('lotus_pond_lantern')) {
+      const lanternLight = new THREE.PointLight('#ffbe55', 1.0, 7.5, 1.8)
+      lanternLight.position.set(rx * 0.72, 1.62, -rz * 0.22)
+      g.add(lanternLight)
+    }
 
     this.add(g)
 
@@ -1117,16 +1059,13 @@ export class FrontCourtyard {
     water.position.set(x, 0.28, z)
     this.c.scene.add(water)
 
-    // 5. Abundant Lotus Flora (繁茂蓮葉群與千姿仙蓮)
-    this.addGrandLotusFlora(x, z, rx - 0.55, rz - 0.5)
-
-    // 6. Physics Collision Barrier (防止玩家墜入深池)
+    // 5. Physics Collision Barrier (防止玩家墜入深池)
     this.c.physics.addStaticBox(
       new THREE.Vector3(x, 0.45, z),
       new THREE.Vector3((rx + 0.15) * 2, 0.95, (rz + 0.15) * 2)
     )
 
-    // 7. Center Sacred Lotus Pedestal & Treasure Bowl (池心聚寶金蓮台)
+    // 6. Center Sacred Lotus Pedestal & Treasure Bowl (池心聚寶金蓮台)
     const centerPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 0.38, 16), this.c.mat('#8f8670', 0.8))
     centerPedestal.position.set(x, 0.15, z)
     this.c.scene.add(centerPedestal)
@@ -1137,33 +1076,21 @@ export class FrontCourtyard {
     this.c.scene.add(this.lotusFlower(x, 0.42, z, 0.34, '#ffdf78'))
   }
 
-  /**
-   * Generates a lush, varied lotus ecosystem across the grand pond:
-   * - 54 Lotus Pads: mixed sizes (0.28m to 0.68m), varied greens, natural notched geometry.
-   *   18 pads stand upright on slender stems (挺水葉, 0.16m - 0.34m above water).
-   *   36 pads float serenely on the water surface (浮水葉).
-   * - 28 Lotus Blossoms, Buds & Seedpods:
-   *   - 11 Classic Pink Blooming Lotuses (粉紅盛開重瓣大荷花)
-   *   - 6 Sacred White Lotuses (白玉出水仙蓮)
-   *   - 4 Crimson-Tipped Lotuses (胭脂艷紅蓮)
-   *   - 4 Slender Upright Lotus Buds (亭亭玉立含苞待放)
-   *   - 3 Ripened Golden-Green Seedpods (綠玉如意蓮蓬)
-   */
-  private addGrandLotusFlora(cx: number, cz: number, spreadX: number, spreadZ: number): void {
+  private computeLotusPadPositions(): { x: number; z: number; y: number; r: number; elevated: boolean; phi: number; color: string; stemH: number }[] {
+    const { x: cx, z: cz } = LOTUS_POND
+    const rx = 5.2 - 0.55
+    const rz = 3.7 - 0.5
     const padCount = 54
     const padColors = [PAL.lotusPad, '#4d7c43', '#669c57', '#3c6633', '#5a8c50']
-
-    // Seeded pseudo-random using golden ratio distribution
-    const padPositions: { x: number; z: number; y: number; r: number; elevated: boolean }[] = []
+    const padPositions: { x: number; z: number; y: number; r: number; elevated: boolean; phi: number; color: string; stemH: number }[] = []
 
     for (let i = 0; i < padCount; i += 1) {
       const phi = i * 2.39996 + 0.5
       const radFrac = Math.sqrt((i + 0.8) / padCount) * 0.92
-      const px = cx + Math.cos(phi) * spreadX * radFrac
-      const pz = cz + Math.sin(phi) * spreadZ * radFrac
+      const px = cx + Math.cos(phi) * rx * radFrac
+      const pz = cz + Math.sin(phi) * rz * radFrac
 
-      // Avoid rock cluster area around eastern sector
-      if (px > cx + spreadX * 0.48 && pz < cz + spreadZ * 0.3 && pz > cz - spreadZ * 0.5) {
+      if (px > cx + rx * 0.48 && pz < cz + rz * 0.3 && pz > cz - rz * 0.5) {
         continue
       }
 
@@ -1173,34 +1100,63 @@ export class FrontCourtyard {
       const stemH = isElevated ? 0.16 + (i % 4) * 0.06 : 0
       const py = 0.29 + stemH
 
-      padPositions.push({ x: px, z: pz, y: py, r: padR, elevated: isElevated })
+      padPositions.push({ x: px, z: pz, y: py, r: padR, elevated: isElevated, phi, color, stemH })
+    }
+    return padPositions
+  }
 
-      // Pad mesh
-      const padGeom = new THREE.CircleGeometry(padR, 14, 0.25, Math.PI * 2 - 0.25)
-      const padMesh = new THREE.Mesh(padGeom, this.c.mat(color, 0.7))
-      padMesh.rotation.x = -Math.PI / 2
-      padMesh.rotation.z = phi
-      if (isElevated) {
-        padMesh.rotation.x += ((i % 5) - 2) * 0.06
-        padMesh.rotation.y += ((i % 3) - 1) * 0.05
+  private addLotusFloraPads(start: number, count: number): void {
+    const allPads = this.computeLotusPadPositions()
+    const slice = allPads.slice(start, start + count)
+    if (slice.length === 0) return
+
+    const padGeomsByColor = new Map<string, THREE.BufferGeometry[]>()
+    const stemGeoms: THREE.BufferGeometry[] = []
+
+    for (let idx = 0; idx < slice.length; idx++) {
+      const p = slice[idx]
+      const i = start + idx
+      if (!padGeomsByColor.has(p.color)) padGeomsByColor.set(p.color, [])
+
+      const padGeom = new THREE.CircleGeometry(p.r, 14, 0.25, Math.PI * 2 - 0.25)
+      padGeom.rotateX(-Math.PI / 2)
+      padGeom.rotateY(p.phi)
+      if (p.elevated) {
+        padGeom.rotateX(((i % 5) - 2) * 0.06)
+        padGeom.rotateY(((i % 3) - 1) * 0.05)
       }
-      padMesh.position.set(px, py, pz)
-      this.c.scene.add(padMesh)
+      padGeom.translate(p.x, p.y, p.z)
+      padGeomsByColor.get(p.color)!.push(padGeom)
 
-      // Slender stem down to water if elevated
-      if (isElevated) {
-        const stem = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.016, 0.018, stemH + 0.08, 6),
-          this.c.mat('#3b5e32', 0.8)
-        )
-        stem.position.set(px, 0.25 + stemH / 2, pz)
-        this.c.scene.add(stem)
+      if (p.elevated) {
+        const stemG = new THREE.CylinderGeometry(0.016, 0.018, p.stemH + 0.08, 6)
+        stemG.translate(p.x, 0.25 + p.stemH / 2, p.z)
+        stemGeoms.push(stemG)
       }
     }
 
-    // 28 Flowers, Buds and Seedpods distributed across lush pads
+    for (const [color, geoms] of padGeomsByColor.entries()) {
+      if (geoms.length > 0) {
+        const merged = BufferGeometryUtils.mergeGeometries(geoms, false)
+        for (const g of geoms) g.dispose()
+        const m = new THREE.Mesh(merged, this.c.mat(color, 0.7))
+        this.c.scene.add(m)
+      }
+    }
+
+    if (stemGeoms.length > 0) {
+      const mergedStems = BufferGeometryUtils.mergeGeometries(stemGeoms, false)
+      for (const sg of stemGeoms) sg.dispose()
+      const stemMesh = new THREE.Mesh(mergedStems, this.c.mat('#446b38', 0.8))
+      this.c.scene.add(stemMesh)
+    }
+  }
+
+  private addLotusFloraFlowers(): void {
+    const padPositions = this.computeLotusPadPositions()
+    if (padPositions.length === 0) return
+
     const flowerTypes: { type: 'pink' | 'white' | 'crimson' | 'bud' | 'seedpod'; color?: string; size: number }[] = [
-      // 11 Pink blooming lotuses
       { type: 'pink', color: '#ea9fb0', size: 0.24 },
       { type: 'pink', color: '#f2a8b8', size: 0.26 },
       { type: 'pink', color: '#e58e9f', size: 0.23 },
@@ -1212,32 +1168,70 @@ export class FrontCourtyard {
       { type: 'pink', color: '#f1abb9', size: 0.23 },
       { type: 'pink', color: '#e792a3', size: 0.26 },
       { type: 'pink', color: '#f5b4c2', size: 0.24 },
-
-      // 6 Sacred White lotuses
       { type: 'white', color: '#fbf8f0', size: 0.24 },
       { type: 'white', color: '#fffdf8', size: 0.26 },
       { type: 'white', color: '#f7f4ea', size: 0.23 },
       { type: 'white', color: '#faf6ee', size: 0.25 },
       { type: 'white', color: '#fffcf5', size: 0.22 },
       { type: 'white', color: '#f8f4ec', size: 0.25 },
-
-      // 4 Crimson-tipped lotuses
       { type: 'crimson', color: '#d85c76', size: 0.24 },
       { type: 'crimson', color: '#ce4f69', size: 0.26 },
       { type: 'crimson', color: '#e06680', size: 0.23 },
       { type: 'crimson', color: '#d35670', size: 0.25 },
-
-      // 4 Slender upright buds
       { type: 'bud', color: '#e2889a', size: 0.18 },
       { type: 'bud', color: '#ea91a3', size: 0.20 },
       { type: 'bud', color: '#dc7a8c', size: 0.19 },
       { type: 'bud', color: '#e58c9e', size: 0.18 },
-
-      // 3 Seedpods
       { type: 'seedpod', size: 0.18 },
       { type: 'seedpod', size: 0.21 },
       { type: 'seedpod', size: 0.19 },
     ]
+
+    const stemGeoms: THREE.BufferGeometry[] = []
+    const pinkPetalGeoms: THREE.BufferGeometry[] = []
+    const whitePetalGeoms: THREE.BufferGeometry[] = []
+    const crimsonPetalGeoms: THREE.BufferGeometry[] = []
+    const flowerHeartGeoms: THREE.BufferGeometry[] = []
+    const budConeGeoms: THREE.BufferGeometry[] = []
+    const budBaseGeoms: THREE.BufferGeometry[] = []
+    const podBodyGeoms: THREE.BufferGeometry[] = []
+    const podTopGeoms: THREE.BufferGeometry[] = []
+
+    const appendFlowerPetals = (fx: number, fy: number, fz: number, s: number, targetList: THREE.BufferGeometry[]) => {
+      const baseOuter = new THREE.SphereGeometry(s, 8, 6)
+      for (let i = 0; i < 6; i += 1) {
+        const g = baseOuter.clone()
+        const a = (i / 6) * Math.PI * 2
+        const m = new THREE.Matrix4()
+        const rot = new THREE.Euler(Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.55)
+        const pos = new THREE.Vector3(Math.cos(a) * s * 0.6, s * 0.55, Math.sin(a) * s * 0.6)
+        const scale = new THREE.Vector3(0.48, 0.92, 0.28)
+        m.compose(pos, new THREE.Quaternion().setFromEuler(rot), scale)
+        g.applyMatrix4(m)
+        g.translate(fx, fy, fz)
+        targetList.push(g)
+      }
+      baseOuter.dispose()
+
+      const baseInner = new THREE.SphereGeometry(s * 0.85, 8, 6)
+      for (let i = 0; i < 5; i += 1) {
+        const g = baseInner.clone()
+        const a = (i / 5) * Math.PI * 2 + 0.35
+        const m = new THREE.Matrix4()
+        const rot = new THREE.Euler(Math.sin(a) * 0.32, 0, -Math.cos(a) * 0.32)
+        const pos = new THREE.Vector3(Math.cos(a) * s * 0.38, s * 0.65, Math.sin(a) * s * 0.38)
+        const scale = new THREE.Vector3(0.42, 0.88, 0.26)
+        m.compose(pos, new THREE.Quaternion().setFromEuler(rot), scale)
+        g.applyMatrix4(m)
+        g.translate(fx, fy, fz)
+        targetList.push(g)
+      }
+      baseInner.dispose()
+
+      const heart = new THREE.SphereGeometry(s * 0.35, 8, 6)
+      heart.translate(fx, fy + s * 0.55, fz)
+      flowerHeartGeoms.push(heart)
+    }
 
     for (let j = 0; j < flowerTypes.length; j += 1) {
       const ft = flowerTypes[j]
@@ -1248,21 +1242,56 @@ export class FrontCourtyard {
       const stemH = 0.12 + (j % 5) * 0.05
       const fy = 0.29 + stemH
 
-      // Slender stem
-      const stem = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.015, 0.018, stemH + 0.08, 6),
-        this.c.mat('#446b38', 0.8)
-      )
-      stem.position.set(fx, 0.26 + stemH / 2, fz)
-      this.c.scene.add(stem)
+      const stemG = new THREE.CylinderGeometry(0.015, 0.018, stemH + 0.08, 6)
+      stemG.translate(fx, 0.26 + stemH / 2, fz)
+      stemGeoms.push(stemG)
 
       if (ft.type === 'bud') {
-        this.c.scene.add(this.lotusBud(fx, fy, fz, ft.size, ft.color))
+        const cone = new THREE.ConeGeometry(ft.size * 0.45, ft.size * 1.3, 8)
+        cone.translate(fx, fy + ft.size * 0.65, fz)
+        budConeGeoms.push(cone)
+        const base = new THREE.SphereGeometry(ft.size * 0.42, 8, 6)
+        base.translate(fx, fy + ft.size * 0.2, fz)
+        budBaseGeoms.push(base)
       } else if (ft.type === 'seedpod') {
-        this.c.scene.add(this.lotusSeedpod(fx, fy, fz, ft.size))
+        const pod = new THREE.CylinderGeometry(ft.size * 0.55, ft.size * 0.24, ft.size * 0.7, 8)
+        pod.translate(fx, fy + ft.size * 0.4, fz)
+        podBodyGeoms.push(pod)
+        const top = new THREE.CircleGeometry(ft.size * 0.52, 8)
+        top.rotateX(-Math.PI / 2)
+        top.translate(fx, fy + ft.size * 0.75, fz)
+        podTopGeoms.push(top)
+      } else if (ft.type === 'white') {
+        appendFlowerPetals(fx, fy, fz, ft.size, whitePetalGeoms)
+      } else if (ft.type === 'crimson') {
+        appendFlowerPetals(fx, fy, fz, ft.size, crimsonPetalGeoms)
       } else {
-        this.c.scene.add(this.lotusFlower(fx, fy, fz, ft.size, ft.color))
+        appendFlowerPetals(fx, fy, fz, ft.size, pinkPetalGeoms)
       }
+    }
+
+    const mergeAndAddMesh = (geoms: THREE.BufferGeometry[], mat: THREE.Material) => {
+      if (geoms.length > 0) {
+        const merged = BufferGeometryUtils.mergeGeometries(geoms, false)
+        for (const g of geoms) g.dispose()
+        this.c.scene.add(new THREE.Mesh(merged, mat))
+      }
+    }
+
+    mergeAndAddMesh(pinkPetalGeoms, this.c.mat(PAL.lotus, 0.6))
+    mergeAndAddMesh(whitePetalGeoms, this.c.mat('#faf6ee', 0.6))
+    mergeAndAddMesh(crimsonPetalGeoms, this.c.mat('#d35670', 0.6))
+    mergeAndAddMesh(flowerHeartGeoms, this.c.mat('#e8c35c', 0.5))
+    mergeAndAddMesh(budConeGeoms, this.c.mat('#ea91a3', 0.6))
+    mergeAndAddMesh(budBaseGeoms, this.c.mat(PAL.lotusPad, 0.7))
+    mergeAndAddMesh(podBodyGeoms, this.c.mat('#728a42', 0.6))
+    mergeAndAddMesh(podTopGeoms, this.c.mat('#a4a046', 0.5))
+
+    if (stemGeoms.length > 0) {
+      const mergedStems = BufferGeometryUtils.mergeGeometries(stemGeoms, false)
+      for (const sg of stemGeoms) sg.dispose()
+      const stemMesh = new THREE.Mesh(mergedStems, this.c.mat('#446b38', 0.8))
+      this.c.scene.add(stemMesh)
     }
   }
 
@@ -1333,85 +1362,95 @@ export class FrontCourtyard {
     fireLight.position.set(0, 1.4, 1.2)
     g.add(fireLight)
 
-    this.add(g)
+    this.add(g, true)
     this.c.physics.addStaticCylinder(new THREE.Vector3(x, 1.5, z), 1.8, 3.0)
   }
 
-  private addPlanting(): void {
-    // 原神風格景觀步道植栽與雕花石燈台（沿主要參道兩側對稱排列）
-    for (const side of [-1, 1]) {
-      for (const z of [14, 24, 34, 44]) this.shrub(side * 3.6, z)
-      for (const z of [19, 39]) this.stoneLantern(side * 3.6, z)
+  private addPlantingShrubsSide(side: -1 | 1): void {
+    const potGeoms: THREE.BufferGeometry[] = []
+    const goldRimGeoms: THREE.BufferGeometry[] = []
+    const soilGeoms: THREE.BufferGeometry[] = []
+    const trunkGeoms: THREE.BufferGeometry[] = []
+    const puff1Geoms: THREE.BufferGeometry[] = []
+    const puff2Geoms: THREE.BufferGeometry[] = []
+    const puffTopGeoms: THREE.BufferGeometry[] = []
+    const flowerGeoms: THREE.BufferGeometry[] = []
+
+    const basePot = new THREE.CylinderGeometry(0.44, 0.32, 0.36, 6)
+    const baseRim = new THREE.CylinderGeometry(0.46, 0.44, 0.06, 6)
+    const baseSoil = new THREE.CylinderGeometry(0.4, 0.38, 0.05, 6)
+    const baseTrunk = new THREE.CylinderGeometry(0.06, 0.09, 0.45, 6)
+    const basePuff1 = new THREE.DodecahedronGeometry(0.32, 1)
+    const basePuff2 = new THREE.DodecahedronGeometry(0.35, 1)
+    const basePuffTop = new THREE.DodecahedronGeometry(0.24, 1)
+    const baseFlower = new THREE.DodecahedronGeometry(0.06)
+
+    for (const z of [14, 24, 34, 44]) {
+      const x = side * 3.6
+      const pG = basePot.clone(); pG.translate(x, 0.18, z); potGeoms.push(pG)
+      const rG = baseRim.clone(); rG.translate(x, 0.35, z); goldRimGeoms.push(rG)
+      const sG = baseSoil.clone(); sG.translate(x, 0.36, z); soilGeoms.push(sG)
+      const tG = baseTrunk.clone(); tG.rotateZ(-0.18); tG.translate(x + 0.02, 0.54, z); trunkGeoms.push(tG)
+      const pf1 = basePuff1.clone(); pf1.scale(1.15, 0.75, 1.1); pf1.translate(x - 0.12, 0.72, z + 0.06); puff1Geoms.push(pf1)
+      const pf2 = basePuff2.clone(); pf2.scale(1.2, 0.8, 1.15); pf2.translate(x + 0.1, 0.82, z - 0.05); puff2Geoms.push(pf2)
+      const pfT = basePuffTop.clone(); pfT.translate(x + 0.02, 1.02, z + 0.02); puffTopGeoms.push(pfT)
+      for (const [fx, fy, fz] of [[-0.22, 0.82, 0.18], [0.22, 0.88, 0.14], [0.05, 1.12, -0.1]]) {
+        const flG = baseFlower.clone(); flG.translate(x + fx, fy, z + fz); flowerGeoms.push(flG)
+      }
+      this.c.physics.addStaticCylinder(new THREE.Vector3(x, 0.5, z), 0.45, 1.0)
     }
+    for (const z of [19, 39]) this.stoneLantern(side * 3.6, z)
 
-    // 前庭與外圍景觀神木群（全面升級為原神動漫仙境風格）
-    let treeSeed = 10
-    for (const [x, z] of [
-      [-24, 44], [24, 44],
-      [-24, 18], [24, 22],
-      [-17, 8], [17, 8],
-      [-17, 28], [18, 36],
-      [-12, 48], [12, 48]
-    ] as const) {
-      this.genshinTree(x, z, treeSeed++)
-    }
+    basePot.dispose(); baseRim.dispose(); baseSoil.dispose(); baseTrunk.dispose()
+    basePuff1.dispose(); basePuff2.dispose(); basePuffTop.dispose(); baseFlower.dispose()
 
-    for (const [x, z, a] of [[-6.4, 18, 0], [6.4, 18, 0], [-19, 36, Math.PI / 2], [19, 30, Math.PI / 2]] as const) this.bench(x, z, a)
-  }
+    const mPot = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(potGeoms, false), this.c.mat('#e3ede6', 0.35, 0.15))
+    const mRim = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(goldRimGeoms, false), this.c.mat(PAL.gold, 0.4, 0.3))
+    const mSoil = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(soilGeoms, false), this.c.mat('#38281a', 0.95))
+    const mTrunk = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(trunkGeoms, false), this.c.mat('#4e3422', 0.85))
+    const mPuff1 = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(puff1Geoms, false), this.c.mat('#2d7348', 0.6))
+    const mPuff2 = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(puff2Geoms, false), this.c.mat('#59b378', 0.55))
+    const mPuffTop = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(puffTopGeoms, false), this.c.mat('#8ee0a6', 0.5))
 
-  /**
-   * 原神風格雕花玉盆靈栽（Genshin Impact Stylized Jade Planter Bonsai）
-   * 1. 六角雕花翡翠青瓷盆台（白瓷玉潤／金邊浮雕）
-   * 2. 蒼勁微型盆景枝幹
-   * 3. 蓬鬆多簇動漫雲團樹葉（翠綠漸層）
-   * 4. 點綴原神霓裳花／琉璃百合靈花花簇
-   */
-  private shrub(x: number, z: number): void {
-    const g = new THREE.Group()
-    g.position.set(x, 0, z)
-
-    // 1. 六角白玉青瓷盆
-    const jadePorcelain = this.c.mat('#e3ede6', 0.35, 0.15)
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.32, 0.36, 6), jadePorcelain)
-    pot.position.y = 0.18
-    const goldRim = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.44, 0.06, 6), this.c.mat(PAL.gold, 0.4, 0.3))
-    goldRim.position.y = 0.35
-    const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.38, 0.05, 6), this.c.mat('#38281a', 0.95))
-    soil.position.y = 0.36
-    g.add(pot, goldRim, soil)
-
-    // 2. 蒼勁微盆景小主幹
-    const miniTrunkMat = this.c.mat('#4e3422', 0.85)
-    const miniTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.45, 6), miniTrunkMat)
-    miniTrunk.position.set(0.02, 0.54, 0)
-    miniTrunk.rotation.z = -0.18
-    g.add(miniTrunk)
-
-    // 3. 原神風格雙層蓬鬆雲團樹葉簇（Anime Cel-shaded Shrub Puffs）
-    const foliageMat1 = this.c.mat('#2d7348', 0.6)
-    const foliageMat2 = this.c.mat('#59b378', 0.55)
-    const puff1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 1), foliageMat1)
-    puff1.position.set(-0.12, 0.72, 0.06)
-    puff1.scale.set(1.15, 0.75, 1.1)
-    const puff2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.35, 1), foliageMat2)
-    puff2.position.set(0.1, 0.82, -0.05)
-    puff2.scale.set(1.2, 0.8, 1.15)
-    const puffTop = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24, 1), this.c.mat('#8ee0a6', 0.5))
-    puffTop.position.set(0.02, 1.02, 0.02)
-    g.add(puff1, puff2, puffTop)
-
-    // 4. 原神仙草靈花（微光落櫻／琉璃仙花花蕊）
     const flowerMat = this.c.mat('#ffb8cf', 0.4)
     flowerMat.emissive.set('#ff6994')
     flowerMat.emissiveIntensity = 0.5
-    for (const [fx, fy, fz] of [[-0.22, 0.82, 0.18], [0.22, 0.88, 0.14], [0.05, 1.12, -0.1]]) {
-      const flower = new THREE.Mesh(new THREE.DodecahedronGeometry(0.06), flowerMat)
-      flower.position.set(fx, fy, fz)
-      g.add(flower)
-    }
+    const mFlower = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(flowerGeoms, false), flowerMat)
 
-    this.add(g)
-    this.c.physics.addStaticCylinder(new THREE.Vector3(x, 0.5, z), 0.45, 1.0)
+    for (const g of potGeoms) g.dispose()
+    for (const g of goldRimGeoms) g.dispose()
+    for (const g of soilGeoms) g.dispose()
+    for (const g of trunkGeoms) g.dispose()
+    for (const g of puff1Geoms) g.dispose()
+    for (const g of puff2Geoms) g.dispose()
+    for (const g of puffTopGeoms) g.dispose()
+    for (const g of flowerGeoms) g.dispose()
+
+    const shrubGroup = new THREE.Group()
+    shrubGroup.add(mPot, mRim, mSoil, mTrunk, mPuff1, mPuff2, mPuffTop, mFlower)
+    this.add(shrubGroup, false)
+  }
+
+  private readonly COURTYARD_TREES = [
+    [-24, 44], [24, 44],
+    [-24, 18], [24, 22],
+    [-17, 8], [17, 8],
+    [-17, 28], [18, 36],
+    [-12, 48], [12, 48]
+  ] as const
+
+  private addPlantingTreesBatch(start: number, count: number, startSeed: number): void {
+    let seed = startSeed
+    for (let i = start; i < Math.min(start + count, this.COURTYARD_TREES.length); i++) {
+      const [x, z] = this.COURTYARD_TREES[i]
+      this.genshinTree(x, z, seed++)
+    }
+  }
+
+  private addPlantingBenches(): void {
+    for (const [x, z, a] of [[-6.4, 18, 0], [6.4, 18, 0], [-19, 36, Math.PI / 2], [19, 30, Math.PI / 2]] as const) {
+      this.bench(x, z, a)
+    }
   }
 
   /**
@@ -1429,46 +1468,43 @@ export class FrontCourtyard {
     const g = new THREE.Group()
     g.position.set(x, 0, z)
 
-    // 1. 基座（六角多階台基）
-    const base1 = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.54, 0.16, 6), darkStone)
-    base1.position.y = 0.08
-    const base2 = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.45, 0.22, 6), stone)
-    base2.position.y = 0.25
-    g.add(base1, base2)
+    // Merge stone parts: base2, shaft1, shaft2, midTray, roof
+    const stoneGeoms: THREE.BufferGeometry[] = []
+    const b2 = new THREE.CylinderGeometry(0.38, 0.45, 0.22, 6); b2.translate(0, 0.25, 0); stoneGeoms.push(b2)
+    const s1 = new THREE.CylinderGeometry(0.16, 0.22, 0.5, 6); s1.translate(0, 0.6, 0); stoneGeoms.push(s1)
+    const s2 = new THREE.CylinderGeometry(0.18, 0.22, 0.35, 6); s2.translate(0, 1.12, 0); stoneGeoms.push(s2)
+    const tray = new THREE.CylinderGeometry(0.48, 0.32, 0.14, 6); tray.translate(0, 1.34, 0); stoneGeoms.push(tray)
+    const roof = new THREE.CylinderGeometry(0.16, 0.62, 0.26, 6); roof.translate(0, 1.92, 0); stoneGeoms.push(roof)
+    const mergedStone = BufferGeometryUtils.mergeGeometries(stoneGeoms, false)
+    for (const bg of stoneGeoms) bg.dispose()
+    g.add(new THREE.Mesh(mergedStone, stone))
 
-    // 2. 束腰蓮華石中柱
-    const shaft1 = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.5, 6), stone)
-    shaft1.position.y = 0.6
-    const shaftRing = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.14, 6), darkStone)
-    shaftRing.position.y = 0.9
-    const shaft2 = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.35, 6), stone)
-    shaft2.position.y = 1.12
-    g.add(shaft1, shaftRing, shaft2)
+    // Merge darkStone parts: base1, shaftRing, 6 window posts
+    const darkGeoms: THREE.BufferGeometry[] = []
+    const b1 = new THREE.CylinderGeometry(0.48, 0.54, 0.16, 6); b1.translate(0, 0.08, 0); darkGeoms.push(b1)
+    const sRing = new THREE.CylinderGeometry(0.24, 0.18, 0.14, 6); sRing.translate(0, 0.9, 0); darkGeoms.push(sRing)
+    const basePost = new THREE.CylinderGeometry(0.038, 0.038, 0.4, 4)
+    for (let i = 0; i < 6; i++) {
+      const ang = (i * Math.PI) / 3
+      const postG = basePost.clone()
+      postG.translate(Math.cos(ang) * 0.35, 1.6, Math.sin(ang) * 0.35)
+      darkGeoms.push(postG)
+    }
+    basePost.dispose()
+    const mergedDark = BufferGeometryUtils.mergeGeometries(darkGeoms, false)
+    for (const dg of darkGeoms) dg.dispose()
+    g.add(new THREE.Mesh(mergedDark, darkStone))
 
-    // 3. 中台（火袋承托六角盤）
-    const midTray = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.32, 0.14, 6), stone)
-    midTray.position.y = 1.34
-    g.add(midTray)
-
-    // 4. 火袋（六角透光鏤空燈室）
+    // Window core
     const lightMat = this.c.mat('#ffea9f', 0.35)
     lightMat.emissive.set('#ffa338')
     lightMat.emissiveIntensity = 0.85
     this.lanternMats.push(lightMat)
-
     const windowCore = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.38, 6), lightMat)
     windowCore.position.y = 1.6
     g.add(windowCore)
 
-    // 六方石質立柱格窗
-    for (let i = 0; i < 6; i++) {
-      const ang = (i * Math.PI) / 3
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.4, 4), darkStone)
-      post.position.set(Math.cos(ang) * 0.35, 1.6, Math.sin(ang) * 0.35)
-      g.add(post)
-    }
-
-    // 內置金焰靈心
+    // Flame
     const flameMat = this.c.mat('#ffffff', 0.1)
     flameMat.emissive.set('#ff8a00')
     flameMat.emissiveIntensity = 1.6
@@ -1476,19 +1512,26 @@ export class FrontCourtyard {
     flame.position.y = 1.6
     g.add(flame)
 
-    // 5. 飛簷石頂（笠石）與頂石寶珠
-    const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.62, 0.26, 6), stone)
-    roof.position.y = 1.92
+    // Finial
     const finial = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11), goldAcc)
     finial.position.y = 2.13
-    g.add(roof, finial)
+    g.add(finial)
 
-    // 6. 步道照明光暈
-    const groundLight = new THREE.PointLight('#ffc060', 1.45, 10.5, 1.8)
-    groundLight.position.y = 1.6
-    g.add(groundLight)
+    // PointLight
+    const key = `lantern_${x.toFixed(1)}_${z.toFixed(1)}`
+    if (!this.prewarmedLights.has(key)) {
+      const groundLight = new THREE.PointLight('#ffc060', 1.45, 10.5, 1.8)
+      groundLight.position.y = 1.6
+      g.add(groundLight)
+      if (x < -25) {
+        groundLight.userData.origIntensity = 1.45
+        groundLight.intensity = 0
+        groundLight.visible = true
+        this.trailLanternLights.push(groundLight)
+      }
+    }
 
-    this.add(g)
+    this.add(g, false)
     this.c.physics.addStaticCylinder(new THREE.Vector3(x, 0.9, z), 0.48, 1.8)
   }
 
@@ -1523,58 +1566,51 @@ export class FrontCourtyard {
     stone1.scale.set(1.2, 0.6, 0.9)
     tree.add(stone1)
 
-    // 2. 遒勁自然多段曲折樹幹（Graceful Curved Anime Trunk）
+    // 2. 遒勁自然多段曲折樹幹（Graceful Curved Anime Trunk）- Merged into 1 geometry
     const barkMat = this.c.mat('#553723', 0.85)
-    // 樹幹段 1（根部上揚微傾）
-    const trunk1 = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.38, 1.3, 8), barkMat)
-    trunk1.position.set(0, 0.68, 0)
-    trunk1.rotation.z = 0.08
-    trunk1.castShadow = true
-    tree.add(trunk1)
+    const trunkGeoms: THREE.BufferGeometry[] = []
 
-    // 樹幹段 2（中段曲度延伸）
-    const trunk2 = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 1.2, 8), barkMat)
-    trunk2.position.set(0.08, 1.75, 0.04)
-    trunk2.rotation.z = -0.14
-    trunk2.rotation.x = 0.06
-    trunk2.castShadow = true
-    tree.add(trunk2)
+    const t1 = new THREE.CylinderGeometry(0.26, 0.38, 1.3, 8)
+    t1.rotateZ(0.08)
+    t1.translate(0, 0.68, 0)
+    trunkGeoms.push(t1)
 
-    // 主分枝 A（左側伸展枝）
-    const branchA = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 1.1, 7), barkMat)
-    branchA.position.set(-0.35, 2.45, 0.12)
-    branchA.rotation.z = 0.65
-    branchA.rotation.x = -0.15
-    branchA.castShadow = true
-    tree.add(branchA)
+    const t2 = new THREE.CylinderGeometry(0.2, 0.26, 1.2, 8)
+    t2.rotateZ(-0.14)
+    t2.rotateX(0.06)
+    t2.translate(0.08, 1.75, 0.04)
+    trunkGeoms.push(t2)
 
-    // 主分枝 B（右側高聳主枝）
-    const branchB = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.17, 1.2, 7), barkMat)
-    branchB.position.set(0.32, 2.55, -0.1)
-    branchB.rotation.z = -0.5
-    branchB.rotation.x = 0.18
-    branchB.castShadow = true
-    tree.add(branchB)
+    const bA = new THREE.CylinderGeometry(0.12, 0.18, 1.1, 7)
+    bA.rotateZ(0.65)
+    bA.rotateX(-0.15)
+    bA.translate(-0.35, 2.45, 0.12)
+    trunkGeoms.push(bA)
+
+    const bB = new THREE.CylinderGeometry(0.11, 0.17, 1.2, 7)
+    bB.rotateZ(-0.5)
+    bB.rotateX(0.18)
+    bB.translate(0.32, 2.55, -0.1)
+    trunkGeoms.push(bB)
+
+    const mergedTrunk = BufferGeometryUtils.mergeGeometries(trunkGeoms, false)
+    for (const tg of trunkGeoms) tg.dispose()
+    const trunkMesh = new THREE.Mesh(mergedTrunk, barkMat)
+    trunkMesh.castShadow = true
+    tree.add(trunkMesh)
 
     // 3. 原神風格雲團簇狀蓬鬆樹冠（Anime Cel-shaded Cloud Foliage Clumps）
-    // 配色方案：
-    // - seed % 3 === 0: 璃月金秋銀杏／秋月神木（Genshin Liyue Golden Ginkgo）
-    // - seed % 3 === 1: 稻妻緋櫻仙木／桃花神木（Genshin Inazuma Sacred Sakura）
-    // - seed % 3 === 2: 璃月翡翠青松／常青仙木（Genshin Liyue Jade Pine）
     const type = seed % 3
     let colDeep: string, colMid: string, colHigh: string, colBright: string
     let emDeep: string, emMid: string, emHigh: string, emBright: string
 
     if (type === 0) {
-      // 璃月金秋銀杏
       colDeep = '#b06500'; colMid = '#e59500'; colHigh = '#f7c844'; colBright = '#ffe680'
       emDeep = '#452200'; emMid = '#552f00'; emHigh = '#663c00'; emBright = '#805500'
     } else if (type === 1) {
-      // 稻妻緋櫻仙木
       colDeep = '#75243e'; colMid = '#ba3d62'; colHigh = '#f27c9e'; colBright = '#fed2df'
       emDeep = '#3d0d1b'; emMid = '#5c192d'; emHigh = '#78263d'; emBright = '#943851'
     } else {
-      // 璃月翡翠仙松
       colDeep = '#18452c'; colMid = '#337b4f'; colHigh = '#5db777'; colBright = '#96e0a9'
       emDeep = '#0a2113'; emMid = '#12331f'; emHigh = '#1a482b'; emBright = '#225d37'
     }
@@ -1595,43 +1631,43 @@ export class FrontCourtyard {
     matBright.emissive.set(emBright)
     matBright.emissiveIntensity = 0.28
 
-    // 定義 7 個雲團蓬鬆簇（立體橢圓球狀、層次錯落）
     const clusters: { pos: [number, number, number]; scale: [number, number, number]; mat: THREE.Material }[] = [
-      // 底部托球（深色打底）
       { pos: [-0.6, 2.5, 0.2], scale: [0.95, 0.65, 0.95], mat: matDeep },
       { pos: [0.55, 2.6, -0.2], scale: [1.0, 0.68, 1.0], mat: matDeep },
-      // 中層大雲團（主要體積）
       { pos: [-0.75, 3.1, 0.15], scale: [1.3, 0.82, 1.25], mat: matMid },
       { pos: [0.7, 3.25, -0.1], scale: [1.35, 0.85, 1.3], mat: matMid },
       { pos: [0.0, 3.2, 0.5], scale: [1.1, 0.75, 1.15], mat: matMid },
-      // 高層主樹冠（明亮光影）
       { pos: [0.08, 3.8, 0.0], scale: [1.45, 0.95, 1.45], mat: matHigh },
-      // 頂峰高光小雲頂（朝天迎光）
       { pos: [0.12, 4.35, -0.05], scale: [1.0, 0.72, 1.0], mat: matBright },
     ]
 
     for (const c of clusters) {
-      // 原神風格多面體柔化球（Dodecahedron with 1 subdivision）
       const geo = new THREE.DodecahedronGeometry(1.0, 1)
       const puff = new THREE.Mesh(geo, c.mat)
       puff.position.set(...c.pos)
       puff.scale.set(...c.scale)
-      puff.castShadow = true
+      puff.castShadow = false
       puff.receiveShadow = true
       tree.add(puff)
     }
 
-    // 4. 飄逸下垂柔美枝梢葉團（Drooping anime foliage accents）
-    for (const [dx, dy, dz] of [[-1.2, 2.6, 0.3], [1.1, 2.7, -0.3], [-0.2, 2.8, 0.9], [0.3, 2.7, -0.9]]) {
-      const drop = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.65, 5), matMid)
-      drop.rotation.x = Math.PI
-      drop.position.set(dx, dy, dz)
-      drop.scale.set(1.0, 1.0, 0.6)
-      tree.add(drop)
-    }
+    // 4. 飄逸下垂柔美枝梢葉團（Drooping anime foliage accents）- Merged
+    const dropGeoms: THREE.BufferGeometry[] = []
+    const baseDrop = new THREE.ConeGeometry(0.26, 0.65, 5)
+    baseDrop.rotateX(Math.PI)
+    baseDrop.scale(1.0, 1.0, 0.6)
 
-    this.add(tree)
-    // 實體樹幹碰撞（半徑 0.45m，絕不阻擋步道）
+    for (const [dx, dy, dz] of [[-1.2, 2.6, 0.3], [1.1, 2.7, -0.3], [-0.2, 2.8, 0.9], [0.3, 2.7, -0.9]]) {
+      const dg = baseDrop.clone()
+      dg.translate(dx, dy, dz)
+      dropGeoms.push(dg)
+    }
+    baseDrop.dispose()
+    const mergedDrops = BufferGeometryUtils.mergeGeometries(dropGeoms, false)
+    for (const dg of dropGeoms) dg.dispose()
+    tree.add(new THREE.Mesh(mergedDrops, matMid))
+
+    this.add(tree, false)
     this.c.physics.addStaticCylinder(new THREE.Vector3(x, 1.5, z), 0.45, 3.0)
   }
 
@@ -1659,23 +1695,18 @@ export class FrontCourtyard {
    * 3. 小徑兩側雙排鬱鬱青松（10 株茂密松柏樹）與古樸石燈籠（夜間柔和暖光）
    * 4. 昇龍觀音漢白玉八角大平台（半徑 14m，雙層須彌台基、漢白玉雕花欄杆、蓮花望柱、四方天燈塔、御路丹陛石踏步）
    */
-  private addSacredTrailAndPlatform(): void {
+  private addSacredTrailEssential(): void {
     const gateX = -(SITE.halfX - 0.4) // -29.6
     const gateZ = 31.0
     const gold = this.c.mat(PAL.gold, 0.45, 0.28)
     const vermilion = this.c.mat(PAL.red, 0.76)
     const marble = this.c.mat('#dfd8cc', 0.9)
     const paving = this.c.mat(PAL.paving, 0.94)
-    const stone = this.c.mat('#8e8474', 0.92)
 
-    // -------------------------------------------------------------
-    // 1. 西側牌坊拱門（【 昇 龍 聖 境 】 月亮門牌坊）
-    // -------------------------------------------------------------
-    // 左右兩大朱紅金柱（帶碰撞）
+    // 1. 西側月亮門牌坊本體結構與立柱碰撞
     for (const dz of [-2.2, 2.2]) {
       const pz = gateZ + dz
       this.pillar(gateX, pz, 4.8, 0.32, true)
-      // 柱腳抱鼓石
       const drumBase = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.4, 0.8), this.c.mat('#9c9180', 0.95))
       drumBase.position.set(gateX, 0.2, pz)
       const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.22, 16), this.c.mat('#aba08f', 0.9))
@@ -1684,16 +1715,56 @@ export class FrontCourtyard {
       this.add(drumBase)
       this.add(drum)
     }
-    // 牌坊橫楣額樑
     this.box(0.7, 0.55, 4.8, vermilion, gateX, 4.3, gateZ)
     this.box(0.85, 0.2, 4.95, gold, gateX, 4.0, gateZ)
-
-    // 歇山式琉璃飛簷頂
     const archRoof = this.c.roof(2.4, 5.5, 4.55, 5.65)
     archRoof.position.set(gateX, 0, gateZ)
-    this.add(archRoof)
+    this.add(archRoof, true)
 
-    // 牌匾：朝向前庭面（東面）題刻【昇龍聖境】，朝向小徑面（西面）題刻【紫氣東來】
+    // 2. 朝聖石板小徑實體地面物理碰撞（厚度 0.8m，頂面 y = -0.02）
+    const trailStartX = gateX // -29.6
+    const trailEndX = -54.0
+    const trailLen = trailStartX - trailEndX // 24.4
+    const trailMidX = (trailStartX + trailEndX) / 2 // -41.8
+    const trailW = 4.2
+    this.box(trailLen, 0.8, trailW, paving, trailMidX, -0.42, gateZ, true)
+
+    // 3. 昇龍觀音漢白玉八角大平台主體實體物理碰撞與階梯碰撞
+    const platX = -68.0
+    const platZ = 31.0
+    const platR = 14.0
+    const platTop = 0.545
+    const floorH = 1.0
+    const floorCenterY = platTop - floorH / 2
+    this.c.physics.addStaticCylinder(new THREE.Vector3(platX, floorCenterY, platZ), platR, floorH)
+    this.c.physics.addStaticBox(new THREE.Vector3(-53.7, 0.18 - floorH / 2, platZ), new THREE.Vector3(1.6, floorH, 4.8))
+    this.c.physics.addStaticBox(new THREE.Vector3(-54.7, 0.36 - floorH / 2, platZ), new THREE.Vector3(1.4, floorH, 4.8))
+
+    // 平台主體基座
+    this.platGroup = new THREE.Group()
+    this.platGroup.position.set(platX, 0, platZ)
+
+    const baseTier1 = new THREE.Mesh(new THREE.CylinderGeometry(platR, platR + 0.4, 0.35, 32), marble)
+    baseTier1.position.y = 0.175
+    baseTier1.castShadow = true
+    baseTier1.receiveShadow = true
+    this.platGroup.add(baseTier1)
+
+    const baseTier2 = new THREE.Mesh(new THREE.CylinderGeometry(platR - 0.4, platR - 0.2, 0.25, 32), this.c.mat('#eee8dc', 0.94))
+    baseTier2.position.y = 0.42
+    baseTier2.castShadow = true
+    baseTier2.receiveShadow = true
+    this.platGroup.add(baseTier2)
+
+    this.add(this.platGroup)
+  }
+
+  private addSacredTrailRoadDecor(): void {
+    const gateX = -(SITE.halfX - 0.4) // -29.6
+    const gateZ = 31.0
+    const stone = this.c.mat('#8e8474', 0.92)
+
+    // 牌匾與宮燈
     const plaqueEast = new THREE.Mesh(
       new THREE.PlaneGeometry(2.8, 0.65),
       this.c.text('昇 龍 聖 境', '#f4d588', '#2e1910')
@@ -1710,30 +1781,21 @@ export class FrontCourtyard {
     plaqueWest.position.set(gateX - 0.38, 4.3, gateZ)
     this.c.scene.add(plaqueWest)
 
-    // 牌坊下懸掛一對迎賓吉祥宮燈
     for (const dz of [-1.5, 1.5]) {
       this.lantern(gateX, 3.85, gateZ + dz, 0.32)
     }
 
-    // -------------------------------------------------------------
-    // 2. 朝聖石板小徑（從 x = -29.6 延伸至 x = -54.0，長度 24.4m，約走 5 秒）
-    // -------------------------------------------------------------
-    const trailStartX = gateX // -29.6
+    // 小徑路面與花崗岩路緣石
+    const trailStartX = gateX
     const trailEndX = -54.0
-    const trailLen = trailStartX - trailEndX // 24.4
-    const trailMidX = (trailStartX + trailEndX) / 2 // -41.8
-    const trailW = 4.2
+    const trailLen = trailStartX - trailEndX
+    const trailMidX = (trailStartX + trailEndX) / 2
 
-    // 小徑實體地面物理碰撞（厚度 0.8m，頂面 y = -0.02，確保玩家行走 100% 踏實不穿透）
-    this.box(trailLen, 0.8, trailW, paving, trailMidX, -0.42, gateZ, true)
-
-    // 小徑中央鋪設青石古道面磚
     const roadSurface = new THREE.Mesh(new THREE.BoxGeometry(trailLen, 0.04, 3.2), this.c.mat(PAL.road, 0.92))
     roadSurface.position.set(trailMidX, 0.02, gateZ)
     roadSurface.receiveShadow = true
     this.c.scene.add(roadSurface)
 
-    // 小徑南北兩側花崗岩路緣石
     for (const side of [-1, 1]) {
       const curbZ = gateZ + side * 1.85
       const curb = new THREE.Mesh(new THREE.BoxGeometry(trailLen, 0.1, 0.26), stone)
@@ -1742,103 +1804,122 @@ export class FrontCourtyard {
       this.c.scene.add(curb)
     }
 
-    // 小徑石條節奏紋理
     const lineMat = this.c.mat(PAL.roadLine, 0.88)
+    const stripBox = new THREE.BoxGeometry(0.18, 0.025, 3.1)
+    const stripGeoms: THREE.BufferGeometry[] = []
     for (let x = trailStartX - 2.0; x > trailEndX + 1.0; x -= 2.6) {
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.025, 3.1), lineMat)
-      strip.position.set(x, 0.045, gateZ)
-      this.c.scene.add(strip)
+      const g = stripBox.clone()
+      g.translate(x, 0.045, gateZ)
+      stripGeoms.push(g)
     }
+    stripBox.dispose()
+    if (stripGeoms.length > 0) {
+      const mergedStrips = BufferGeometryUtils.mergeGeometries(stripGeoms, false)
+      for (const g of stripGeoms) g.dispose()
+      const stripMesh = new THREE.Mesh(mergedStrips, lineMat)
+      this.c.scene.add(stripMesh)
+    }
+  }
 
-    // -------------------------------------------------------------
-    // 3. 小徑兩側 2 排原神風格唯美仙境神木與古樸石燈籠
-    // -------------------------------------------------------------
-    // 北排樹列 (z = 34.6) 與 南排樹列 (z = 27.4)
-    let treeSeed = 1
-    for (const x of [-33.5, -38.5, -43.5, -48.5, -53.0]) {
-      this.genshinTree(x, gateZ + 3.6, treeSeed++) // 北側原神神木
-      this.genshinTree(x, gateZ - 3.6, treeSeed++) // 南側原神神木
+  private readonly TRAIL_TREE_XS = [-33.5, -38.5, -43.5, -48.5, -53.0] as const
+
+  private addSacredTrailTreesBatch(start: number, count: number): void {
+    const gateZ = 31.0
+    for (let i = start; i < Math.min(start + count, this.TRAIL_TREE_XS.length); i++) {
+      const x = this.TRAIL_TREE_XS[i]
+      const seed = i * 2 + 1
+      this.genshinTree(x, gateZ + 3.6, seed)
+      this.genshinTree(x, gateZ - 3.6, seed + 1)
     }
-    // 夾道古樸石燈籠（柔和微光）
+  }
+
+  private addSacredTrailLanterns(): void {
+    const gateZ = 31.0
     for (const x of [-36.0, -46.0]) {
       this.stoneLantern(x, gateZ + 2.5)
       this.stoneLantern(x, gateZ - 2.5)
     }
+  }
 
-    // -------------------------------------------------------------
-    // 4. 昇龍觀音漢白玉八角大平台（中心 x = -68.0, z = 31.0，半徑 14m）
-    // -------------------------------------------------------------
-    const platX = -68.0
-    const platZ = 31.0
+  private addSacredPlatformSteps(): void {
+    if (!this.platGroup) return
     const platR = 14.0
-    const platTop = 0.545 // 頂層八角廣場地坪頂面高程 (y = 0.42 + 0.25 / 2 = 0.545)
-    const floorH = 1.0
-    const floorCenterY = platTop - floorH / 2 // 0.045
+    const gold = this.c.mat(PAL.gold, 0.45, 0.28)
+    const marble = this.c.mat('#dfd8cc', 0.9)
+    const stone = this.c.mat('#8e8474', 0.92)
 
-    // (1) 漢白玉八角大平台主體實體物理碰撞（覆蓋直徑 28m 大圓台地面，頂面精確對齊 y = 0.545，人物行走踏實不陷地）
-    this.c.physics.addStaticCylinder(new THREE.Vector3(platX, floorCenterY, platZ), platR, floorH)
-
-    // (2) 東側朝聖階梯物理碰撞（自小徑 y = 0.02 逐級平穩登台，每階落差僅 ~0.18m，完美契合角色控制器自動攀爬）
-    // 第一階：踏面高程 y = 0.18 (x = -53.7, 寬 1.6m, 深 4.8m)
-    this.c.physics.addStaticBox(new THREE.Vector3(-53.7, 0.18 - floorH / 2, platZ), new THREE.Vector3(1.6, floorH, 4.8))
-    // 第二階：踏面高程 y = 0.36 (x = -54.7, 寬 1.4m, 深 4.8m)
-    this.c.physics.addStaticBox(new THREE.Vector3(-54.7, 0.36 - floorH / 2, platZ), new THREE.Vector3(1.4, floorH, 4.8))
-
-    // 平台群組
-    const platGroup = new THREE.Group()
-    platGroup.position.set(platX, 0, platZ)
-
-    // (A) 底層漢白玉大圓台基座 (Tier 1)
-    const baseTier1 = new THREE.Mesh(new THREE.CylinderGeometry(platR, platR + 0.4, 0.35, 32), marble)
-    baseTier1.position.y = 0.175
-    baseTier1.receiveShadow = true
-    platGroup.add(baseTier1)
-
-    // (B) 頂層平整八角廣場地坪 (Tier 2)
-    const baseTier2 = new THREE.Mesh(new THREE.CylinderGeometry(platR - 0.4, platR - 0.2, 0.25, 32), this.c.mat('#eee8dc', 0.94))
-    baseTier2.position.y = 0.42
-    baseTier2.receiveShadow = true
-    platGroup.add(baseTier2)
-
-    // (C) 東側朝聖階梯與九龍御路丹陛石（連接小徑與大平台）
+    // 朝聖階梯與丹陛雕石
     const stepsGroup = new THREE.Group()
     stepsGroup.position.set(platR - 0.3, 0, 0)
     const step1 = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.18, 4.6), stone)
     step1.position.set(0.6, 0.09, 0)
     const step2 = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.18, 4.6), marble)
     step2.position.set(-0.2, 0.27, 0)
-    // 中央金色祥雲丹陛雕石
     const danbi = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.04, 1.8), gold)
     danbi.position.set(0.2, 0.28, 0)
     danbi.rotation.z = -0.1
     stepsGroup.add(step1, step2, danbi)
-    platGroup.add(stepsGroup)
+    this.platGroup.add(stepsGroup)
+  }
 
-    // (D) 外環漢白玉雕花欄杆與蓮花望柱（圍繞半徑 13.5m，東向留出 4.6m 寬敞迎賓階梯）
+  private addSacredPlatformRailingsBatch(start: number, count: number): void {
+    if (!this.platGroup) return
+    const platX = -68.0
+    const platZ = 31.0
+    const platR = 14.0
+    const marble = this.c.mat('#dfd8cc', 0.9)
     const postCount = 28
-    for (let i = 0; i < postCount; i++) {
+    const marbleRailGeoms: THREE.BufferGeometry[] = []
+    const budGeoms: THREE.BufferGeometry[] = []
+
+    const boxPostGeo = new THREE.BoxGeometry(0.24, 0.75, 0.24)
+    const sphereBudGeo = new THREE.SphereGeometry(0.12, 10, 8)
+    const boxPanelGeo = new THREE.BoxGeometry(2.6, 0.42, 0.1)
+
+    for (let i = start; i < Math.min(start + count, postCount); i++) {
       const a = (i / postCount) * Math.PI * 2
-      // 東側 (a ≈ 0) 留出小徑進場大缺口
       if (Math.abs(a) < 0.28 || Math.abs(a - Math.PI * 2) < 0.28) continue
       const px = Math.cos(a) * (platR - 0.6)
       const pz = Math.sin(a) * (platR - 0.6)
 
-      // 漢白玉方柱
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.75, 0.24), marble)
-      post.position.set(px, 0.85, pz)
-      // 蓮花柱頭
-      const lotusBud = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), this.c.mat('#faf6ee', 0.8))
-      lotusBud.position.set(px, 1.28, pz)
-      // 雕花尋杖欄板
-      const panel = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.42, 0.1), marble)
-      panel.position.set(px, 0.75, pz)
-      panel.rotation.y = a + Math.PI / 2
-      platGroup.add(post, lotusBud, panel)
-      // 漢白玉圍欄實體物理防跌落碰撞
+      const pG = boxPostGeo.clone()
+      pG.translate(px, 0.85, pz)
+      marbleRailGeoms.push(pG)
+
+      const bG = sphereBudGeo.clone()
+      bG.translate(px, 1.28, pz)
+      budGeoms.push(bG)
+
+      const panG = boxPanelGeo.clone()
+      panG.rotateY(a + Math.PI / 2)
+      panG.translate(px, 0.75, pz)
+      marbleRailGeoms.push(panG)
+
       this.c.physics.addStaticBox(new THREE.Vector3(platX + px, 0.545 + 0.45, platZ + pz), new THREE.Vector3(0.24, 0.9, 2.7), rotY(a + Math.PI / 2))
     }
+    boxPostGeo.dispose()
+    sphereBudGeo.dispose()
+    boxPanelGeo.dispose()
 
-    // (E) 原神璃月四方通天金頂石燈樓（分佈於昇龍觀音大平台四隅，晝夜長明神光）
+    if (marbleRailGeoms.length > 0) {
+      const mergedMarble = BufferGeometryUtils.mergeGeometries(marbleRailGeoms, false)
+      for (const mg of marbleRailGeoms) mg.dispose()
+      this.platGroup.add(new THREE.Mesh(mergedMarble, marble))
+    }
+    if (budGeoms.length > 0) {
+      const mergedBud = BufferGeometryUtils.mergeGeometries(budGeoms, false)
+      for (const bg of budGeoms) bg.dispose()
+      this.platGroup.add(new THREE.Mesh(mergedBud, this.c.mat('#faf6ee', 0.8)))
+    }
+  }
+
+  private addSacredPlatformLampTowers(): void {
+    if (!this.platGroup) return
+    const platX = -68.0
+    const platZ = 31.0
+    const gold = this.c.mat(PAL.gold, 0.45, 0.28)
+    const stone = this.c.mat('#8e8474', 0.92)
+
     for (const [dx, dz] of [[-8.8, -8.8], [-8.8, 8.8], [7.5, -8.8], [7.5, 8.8]]) {
       const lampTower = new THREE.Group()
       lampTower.position.set(dx, 0.54, dz)
@@ -1873,16 +1954,25 @@ export class FrontCourtyard {
       const lampSpire = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.26, 8), gold)
       lampSpire.position.y = 3.36
 
-      const lampLight = new THREE.PointLight('#ffda7a', 1.2, 14, 1.8)
-      lampLight.position.set(0, 2.45, 0)
+      const key = `plat_lamp_${dx}_${dz}`
+      const prewarmed = this.prewarmedLights.get(key)
+      if (prewarmed) {
+        prewarmed.position.set(platX + dx, 2.99, platZ + dz)
+      } else {
+        const lampLight = new THREE.PointLight('#ffda7a', 1.2, 14, 1.8)
+        lampLight.position.set(0, 2.45, 0)
+        lampLight.userData.origIntensity = 1.2
+        lampLight.intensity = 0
+        lampLight.visible = true
+        this.sacredPlatformLights.push(lampLight)
+        lampTower.add(lampLight)
+      }
 
-      lampTower.add(lampBase1, lampBase2, lampPillar, lampTray, lampCore, lampRoof, lampGourd, lampSpire, lampLight)
-      platGroup.add(lampTower)
+      lampTower.add(lampBase1, lampBase2, lampPillar, lampTray, lampCore, lampRoof, lampGourd, lampSpire)
+      this.platGroup.add(lampTower)
 
       this.c.physics.addStaticCylinder(new THREE.Vector3(platX + dx, 1.5, platZ + dz), 0.7, 3.2)
     }
-
-    this.add(platGroup)
   }
 
   private skyLanternTexture(frontText: string, backText: string): THREE.CanvasTexture {
@@ -1955,7 +2045,7 @@ export class FrontCourtyard {
     return tex
   }
 
-  private createSkyLanternModel(frontText: string, backText: string): {
+  private createSkyLanternModel(frontText: string, backText: string, lightKey?: string): {
     group: THREE.Group
     paperMesh: THREE.Mesh
     paperMat: THREE.MeshStandardMaterial
@@ -1978,7 +2068,7 @@ export class FrontCourtyard {
       side: THREE.DoubleSide,
     })
     const paperMesh = new THREE.Mesh(geom, paperMat)
-    paperMesh.castShadow = true
+    paperMesh.castShadow = false
     group.add(paperMesh)
 
     // 2. Domed roof cap with golden pinnacle bead
@@ -2009,10 +2099,16 @@ export class FrontCourtyard {
     flameMesh.position.y = -0.28
     group.add(fuel, flameMesh)
 
-    // 5. Dynamic PointLight inside the lantern
-    const pointLight = new THREE.PointLight('#ff9436', 0.2, 8.5, 2.0)
-    pointLight.position.set(0, -0.15, 0)
-    group.add(pointLight)
+    // 5. Dynamic PointLight inside the lantern (reused from prewarmed to keep scene light count static)
+    const prewarmed = lightKey ? this.prewarmedLights.get(lightKey) : undefined
+    let pointLight: THREE.PointLight
+    if (prewarmed) {
+      pointLight = prewarmed
+    } else {
+      pointLight = new THREE.PointLight('#ff9436', 0.2, 8.5, 2.0)
+      pointLight.position.set(0, -0.15, 0)
+      group.add(pointLight)
+    }
 
     return { group, paperMesh, paperMat, flameMesh, pointLight }
   }
@@ -2136,9 +2232,10 @@ export class FrontCourtyard {
     // 1. Group 1: NPC Couple holding lantern at (-15.2, 0, 24.2) beside the pavilion
     {
       const origin = new THREE.Vector3(-15.2, 0, 24.2)
-      const model = this.createSkyLanternModel('天心賜福', '所求如願')
+      const model = this.createSkyLanternModel('天心賜福', '所求如願', 'sky_lantern_couple')
       const lanternOriginY = skyLanternMountedY(0.95)
       model.group.position.set(origin.x, lanternOriginY, origin.z)
+      model.pointLight.position.set(origin.x, lanternOriginY - 0.15, origin.z)
       this.add(model.group)
 
       const glowMat = new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0, depthWrite: false })
@@ -2189,10 +2286,11 @@ export class FrontCourtyard {
     // 2. Group 2: NPC Devotee holding lantern at (-9.8, 0, 23.0) beside the pavilion
     {
       const origin = new THREE.Vector3(-9.8, 0, 23.0)
-      const model = this.createSkyLanternModel('萬事如意', '平安喜樂')
+      const model = this.createSkyLanternModel('萬事如意', '平安喜樂', 'sky_lantern_single')
       const lanternOriginY = skyLanternMountedY(0.95)
       const lanternY = skyLanternMountedY(6.5)
       model.group.position.set(origin.x, lanternY, origin.z)
+      model.pointLight.position.set(origin.x, lanternY - 0.15, origin.z)
       this.add(model.group)
 
       const glowMat = new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0, depthWrite: false })
@@ -2269,9 +2367,10 @@ export class FrontCourtyard {
       markerRing.position.set(origin.x, 0.04, origin.z)
       this.c.scene.add(markerRing)
 
-      const model = this.createSkyLanternModel('天心指路', '福慧雙增')
+      const model = this.createSkyLanternModel('天心指路', '福慧雙增', 'sky_lantern_player')
       const lanternOriginY = skyLanternMountedY(1.22)
       model.group.position.set(origin.x, lanternOriginY, origin.z)
+      model.pointLight.position.set(origin.x, lanternOriginY - 0.15, origin.z)
       model.group.userData = { skyLantern: true }
       model.paperMesh.userData = { skyLantern: true }
       this.add(model.group)
@@ -2322,7 +2421,14 @@ export class FrontCourtyard {
     return this.playerLanternGroup ? this.playerLanternGroup.state === 'holding' : false
   }
 
+  getGpuComputeNodes(dt: number): unknown[] {
+    if (!this.gpuAura) return []
+    this.gpuAura.uDt.value = Math.min(0.05, Math.max(0.001, dt))
+    return [this.gpuAura.computeUpdate]
+  }
+
   update(dt: number, time: number): void {
+    this.webgpuPavilion?.update(dt, time)
     for (const m of this.lanternMats) m.emissiveIntensity = 0.5 + Math.sin(time * 1.7) * 0.05
     if (this.fairyMesh) {
       this.fairyMesh.position.y = this.fairyBaseY + 1.45 / 2 + Math.sin(time * 1.8) * 0.02
@@ -2331,6 +2437,7 @@ export class FrontCourtyard {
     // Sky Lanterns dynamic lifecycle and illumination
     for (const g of this.skyLanternGroups) {
       g.flameMesh.scale.y = 1.0 + Math.sin(time * 24.0 + (g.isPlayerStand ? 1.5 : 0.8)) * 0.22
+      g.pointLight.position.set(g.lanternGroup.position.x, g.lanternGroup.position.y - 0.15, g.lanternGroup.position.z)
 
       if (g.state === 'holding') {
         if (!g.isPlayerStand) {

@@ -384,7 +384,7 @@ function createMetallicBundle(
  * 程序化東方宮廟天空 IBL 環境貼圖（透過 PMREMGenerator 產生真實金屬與漆面反射）。
  * 無需外部 HDR 檔案，支援即時切換晨／晝／昏／夜且透過 scene.environmentIntensity 控制強度避免過曝。
  */
-export function createTempleIblTexture(renderer?: THREE.WebGLRenderer): THREE.Texture | null {
+export function createTempleIblTexture(renderer?: THREE.WebGLRenderer | { isWebGPURenderer?: boolean }): THREE.Texture | null {
   const w = 512
   const h = 256
   const { canvas, ctx } = makeCanvas(w, h)
@@ -419,9 +419,10 @@ export function createTempleIblTexture(renderer?: THREE.WebGLRenderer): THREE.Te
   equirect.mapping = THREE.EquirectangularReflectionMapping
   equirect.colorSpace = THREE.SRGBColorSpace
 
-  if (renderer && typeof THREE.PMREMGenerator === 'function') {
+  const isWebGPU = Boolean((renderer as { isWebGPURenderer?: boolean } | undefined)?.isWebGPURenderer)
+  if (renderer && !isWebGPU && typeof THREE.PMREMGenerator === 'function') {
     try {
-      const pmrem = new THREE.PMREMGenerator(renderer)
+      const pmrem = new THREE.PMREMGenerator(renderer as THREE.WebGLRenderer)
       pmrem.compileEquirectangularShader()
       const envRT = pmrem.fromEquirectangular(equirect)
       equirect.dispose()

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:," />
+    <title>天心仙姑問事亭 · Tianxin Immortal Pavilion</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="gpu-canvas"></canvas>
+
+      <!-- 左上角：靈樞觀測所 -->
+      <header class="brand-badge" aria-label="靈樞觀測所">
+        <svg class="brand-icon" viewBox="0 0 64 64" width="38" height="38" fill="none" stroke="#F5EFE6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="32" cy="32" r="29" stroke-opacity="0.72" />
+          <path d="M12 31 L32 16 L52 31" />
+          <path d="M17 31 L17 45 M47 31 L47 45 M15 45 L49 45" />
+          <path d="M32 11 L32 16" />
+          <circle cx="32" cy="37" r="6" stroke-opacity="0.88" />
+          <path d="M32 31 A3 3 0 0 1 32 37 A3 3 0 0 0 32 43" stroke-opacity="0.88" />
+        </svg>
+        <div class="brand-text">
+          <div class="brand-zh">靈樞觀測所</div>
+          <div class="brand-en">LINGSHU OBSERVATORY</div>
+        </div>
+      </header>
+
+      <!-- 右上角：即時觀測（預設展開） + 可收合場景設定（預設收合） -->
+      <aside class="telemetry-panel" id="telemetry-panel">
+        <div class="panel-header">
+          <span class="panel-title">即時觀測</span>
+          <span class="backend-pill" id="backend-label">WebGPU</span>
+        </div>
+        <dl class="metrics-grid">
+          <div class="metric-row"><dt>繪圖後端</dt><dd id="metric-backend">檢核中…</dd></div>
+          <div class="metric-row"><dt>畫面幀率</dt><dd id="metric-fps">-- FPS</dd></div>
+          <div class="metric-row"><dt>繪製次數</dt><dd id="metric-draws">--</dd></div>
+          <div class="metric-row"><dt>三角形數</dt><dd id="metric-tris">--</dd></div>
+          <div class="metric-row"><dt>粒子數量</dt><dd id="metric-particles">1,500</dd></div>
+        </dl>
+
+        <details class="env-settings">
+          <summary class="env-summary">場景設定</summary>
+          <div class="env-body">
+            <label class="ctrl-row">
+              <span>宮燈亮度 <strong id="val-candle">1.0</strong></span>
+              <input id="ctrl-candle" type="range" min="0.5" max="2.0" step="0.1" value="1.0" />
+            </label>
+            <label class="ctrl-toggle">
+              <input id="ctrl-particles" type="checkbox" checked />
+              <span>靈氣粒子</span>
+            </label>
+            <label class="ctrl-toggle">
+              <input id="ctrl-pause" type="checkbox" />
+              <span>暫停動畫</span>
+            </label>
+          </div>
+        </details>
+      </aside>
+
+      <!-- 左下角：主標題 -->
+      <section class="hero-title" aria-label="天心仙姑問事亭">
+        <h1>天心仙姑問事亭</h1>
+        <p>Tianxin Immortal Pavilion</p>
+      </section>
+
+      <!-- 底部操作列 -->
+      <footer class="bottom-bar">
+        <div class="hint-text">◎ 拖曳環視 · 滾動縮放 · 右鍵平移</div>
+        <div class="pill-actions">
+          <button type="button" class="pill-btn is-active" id="btn-time">🌙 暮色 / 深夜</button>
+          <button type="button" class="pill-btn" id="btn-view">♟ 案前棋局 / 全景</button>
+          <button type="button" class="pill-btn" id="btn-reset">⟲ 還原視角</button>
+        </div>
+      </footer>
+
+      <!-- WebGPU 強制檢核失敗遮罩 -->
+      <div class="webgpu-error" id="webgpu-error" hidden>
+        <div class="error-card">
+          <h2>無法啟動 WebGPU 繪圖管線</h2>
+          <p id="webgpu-error-msg">本作品強制使用 WebGPU 進行即時計算與渲染，不支援 WebGL 退回模式。</p>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

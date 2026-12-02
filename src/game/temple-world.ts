@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { Chibi } from './chibi'
 import { RAPIER, type Physics } from '../engine/physics'
 import type { Quality } from '../engine/save'
@@ -7,12 +8,16 @@ import { FrontCourtyard, GOLD_FURNACE, LOTUS_POND, PAVILION, STAND } from './tem
 import { NpcManager } from './npc-system'
 import { TemplePbrLibrary, createTempleIblTexture } from './temple-pbr-materials'
 import { TempleRoof3D } from './temple-roof-3d'
+import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import type { GameTelemetry } from '../engine/telemetry'
+
+const guanyinModelUrl = new URL('../../assets/guanyin-statue.glb', import.meta.url).href
 
 export const DRAGON_GUANYIN_POS = new THREE.Vector3(-68.0, 0.545, 31.0)
 
 export type ShrinePointId =
   | 'incense' | 'prayer' | 'offerings' | 'daily-lot' | 'chess'
-  | 'lamps' | 'woodfish' | 'bell' | 'wishing-pool' | 'prayer-wall' | 'records' | 'tiangong'
+  | 'lamps' | 'bell' | 'wishing-pool' | 'prayer-wall' | 'records' | 'tiangong'
   | 'drum' | 'yuhuang' | 'gold-furnace' | 'guanyin-dragon' | 'cushion' | 'sky-lantern' | 'market-portal'
   | 'unicorn-portal'
 
@@ -267,10 +272,8 @@ const pointSpecs: Omit<ShrinePoint, 'position'>[] = [
   { id: 'incense', title: '上香祈福', subtitle: '於香爐前敬香祈願', radius: 1.8 },
   { id: 'prayer', title: '大殿外廣場・祈願牆', subtitle: '書寫心願，祈求平安吉祥', radius: 3.4 },
   { id: 'offerings', title: '虛擬供奉', subtitle: '供花、供果、供茶', radius: 3.0 },
-  { id: 'daily-lot', title: '每日抽籤', subtitle: '靜心抽取今日籤詩', radius: 3.0 },
   { id: 'chess', title: '天心仙姑問事亭', subtitle: '象棋卜卦・問事服務', radius: 2.6 },
   { id: 'lamps', title: '祈福燈區', subtitle: '點平安燈、財神燈、文昌燈', radius: 3.2 },
-  { id: 'woodfish', title: '木魚', subtitle: '敲擊木魚，收攝心念', radius: 2.5 },
   { id: 'bell', title: '祈福鐘', subtitle: '鳴鐘祈願，祝福相隨', radius: 2.8 },
   { id: 'wishing-pool', title: '前庭東側・蓮花許願池', subtitle: '投入一枚祈福銅錢', radius: 4.8 },
   { id: 'prayer-wall', title: '大殿外廣場・祈願牆', subtitle: '閱讀祝願，寫下心願', radius: 3.4 },
@@ -284,8 +287,8 @@ const pointSpecs: Omit<ShrinePoint, 'position'>[] = [
   { id: 'unicorn-portal', title: '踏入獨角獸時空門', subtitle: '前往月光森林・獨角獸心安宮（建構中）', radius: 2.8 },
 ]
 const pointPositions: [number, number][] = [
-  [0, 6.39], [COURTYARD_PRAYER_WALL_POS.x, COURTYARD_PRAYER_WALL_POS.z + 1.4], [-2.25, -2.2], [-9.2, 1.2], [PAVILION.x + 1.6, PAVILION.z],
-  [12.5, 2.2], [8.5, -6.2], [12.4, -5.6], [LOTUS_POND.x - 5.8, LOTUS_POND.z], [COURTYARD_PRAYER_WALL_POS.x, COURTYARD_PRAYER_WALL_POS.z + 1.4], [15, 0.2],
+  [0, 6.39], [COURTYARD_PRAYER_WALL_POS.x, COURTYARD_PRAYER_WALL_POS.z + 1.4], [-2.25, -2.2], [PAVILION.x + 2.2, PAVILION.z],
+  [12.5, 2.2], [12.4, -5.6], [LOTUS_POND.x - 5.8, LOTUS_POND.z], [COURTYARD_PRAYER_WALL_POS.x, COURTYARD_PRAYER_WALL_POS.z + 1.4], [15, 0.2],
   [-12.4, -5.6], [0, -23.5], [GOLD_FURNACE.x + 3.2, GOLD_FURNACE.z],
   [DRAGON_GUANYIN_POS.x + 4.8, DRAGON_GUANYIN_POS.z],
   [-12.5, 23.5],
@@ -295,8 +298,8 @@ const pointPositions: [number, number][] = [
 
 /** Object each station faces, used to orient visitors who use the quick guide. */
 export const POINT_TARGETS: [number, number][] = [
-  [0, 6.39], [COURTYARD_PRAYER_WALL_POS.x, COURTYARD_PRAYER_WALL_POS.z], [-2.25, -4.55], [-12, 1.2], [PAVILION.x, PAVILION.z],
-  [12.5, -1.6], [8.5, -8.5], [15.2, -8], [LOTUS_POND.x, LOTUS_POND.z], [COURTYARD_PRAYER_WALL_POS.x, COURTYARD_PRAYER_WALL_POS.z], [17.2, 0.2],
+  [0, 6.39], [COURTYARD_PRAYER_WALL_POS.x, COURTYARD_PRAYER_WALL_POS.z], [-2.25, -4.55], [PAVILION.x, PAVILION.z],
+  [12.5, -1.6], [15.2, -8], [LOTUS_POND.x, LOTUS_POND.z], [COURTYARD_PRAYER_WALL_POS.x, COURTYARD_PRAYER_WALL_POS.z], [17.2, 0.2],
   [-15.2, -8.0], [0, -30.2], [GOLD_FURNACE.x, GOLD_FURNACE.z],
   [DRAGON_GUANYIN_POS.x, DRAGON_GUANYIN_POS.z],
   [-12.5, 23.5],
@@ -304,8 +307,16 @@ export const POINT_TARGETS: [number, number][] = [
   [-21.8, 14.2],
 ]
 
-const makeMat = (color: string, roughness = 0.82, metalness = 0): THREE.MeshStandardMaterial =>
-  new THREE.MeshStandardMaterial({ color, roughness, metalness })
+const matCache = new Map<string, THREE.MeshStandardMaterial>()
+const makeMat = (color: string, roughness = 0.82, metalness = 0): THREE.MeshStandardMaterial => {
+  const key = `${color}_${roughness}_${metalness}`
+  let m = matCache.get(key)
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ color, roughness, metalness })
+    matCache.set(key, m)
+  }
+  return m
+}
 
 /** Height of the 3D Guanyin figure above the lotus throne, in metres. */
 const GUANYIN_HEIGHT = 2.6
@@ -407,9 +418,8 @@ export class TempleWorld {
   private outdoorUrnCollider: RAPIER.Collider | null = null
   private readonly bell = new THREE.Group()
   private readonly drum = new THREE.Group()
-  private readonly woodfish = new THREE.Group()
   private readonly avatarStand = new THREE.Group()
-  private readonly chibi = new Chibi()
+  readonly chibi = new Chibi()
   private readonly guideArrow: THREE.Mesh
   private readonly guideBeacon: THREE.Mesh
   private readonly incenseGlow: THREE.PointLight
@@ -449,7 +459,6 @@ export class TempleWorld {
   private isSkyTransitioning = false
   private bellImpulse = 0
   private drumImpulse = 0
-  private woodfishImpulse = 0
   private readonly lamps: { id: LampId; position: THREE.Vector3 }[] = [
     { id: 'peace', position: new THREE.Vector3(10, 0, -1.6) },
     { id: 'wealth', position: new THREE.Vector3(12.5, 0, -1.6) },
@@ -506,8 +515,24 @@ export class TempleWorld {
   private readonly shadowHalfExtent = 34
   private shadowMapResolution = 2048
   private readonly rearHallLights: THREE.PointLight[] = []
+  readonly mainHallLights: THREE.PointLight[] = []
+  readonly dragonGuanyinLights: THREE.PointLight[] = []
+  readonly occluderCandidates: THREE.Object3D[] = []
 
-  constructor(private readonly physics: Physics, renderer?: THREE.WebGLRenderer) {
+  // Zone lighting cached states & hysteresis tracking
+  private rearLightsActive: boolean | null = null
+  private mainHallLightsActive: boolean | null = null
+  private sanctuaryLightsActive: boolean | null = null
+
+  registerOccluder(obj: THREE.Object3D): void {
+    this.occluderCandidates.push(obj)
+  }
+
+  getOccluderCandidates(): THREE.Object3D[] {
+    return this.occluderCandidates
+  }
+
+  constructor(private readonly physics: Physics, renderer?: THREE.WebGLRenderer | { isWebGPURenderer?: boolean }, public telemetry?: GameTelemetry) {
     // Elegant warm celestial sky & gentle horizon fog (澄澈淡碧與暖金宮闕天空色調)
     this.scene.background = new THREE.Color('#98b8cb')
     this.scene.fog = new THREE.Fog('#bfd4df', 65, 175)
@@ -524,8 +549,11 @@ export class TempleWorld {
     this.sun = new THREE.DirectionalLight('#fff0d0', 1.35)
     this.sun.position.set(-18, 34, 30)
     this.sun.target.position.set(0, 0, 12)
-    this.sun.castShadow = true
-    this.sun.shadow.mapSize.set(2048, 2048)
+    const initialQuality = (renderer as any)?.quality ?? 'medium'
+    const initialMapSize = initialQuality === 'low' ? 512 : initialQuality === 'medium' ? 1024 : 2048
+    this.shadowMapResolution = initialMapSize
+    this.sun.castShadow = initialQuality !== 'low'
+    this.sun.shadow.mapSize.set(initialMapSize, initialMapSize)
     this.sun.shadow.camera.left = -this.shadowHalfExtent
     this.sun.shadow.camera.right = this.shadowHalfExtent
     this.sun.shadow.camera.top = this.shadowHalfExtent
@@ -545,12 +573,14 @@ export class TempleWorld {
     this.timeOfDay = initialReal
     this.applyTimeConfig(TIME_CONFIGS[initialReal], true)
 
+    const isImmediate = (typeof process !== 'undefined' && process.env?.NODE_ENV === 'test') || typeof window === 'undefined'
     this.courtyard = new FrontCourtyard({
       scene: this.scene, physics: this.physics, mat: makeMat,
       roof: (w, d, e, pk) => this.createRoof(w, d, e, pk),
       text: (t, fg, bg) => this.textMaterial(t, fg, bg),
       pbr: this.pbr,
-    })
+      registerOccluder: (obj) => this.registerOccluder(obj),
+    }, isImmediate)
     this.addMainHall()
     this.addRearHall()
     this.addDrumTower()
@@ -565,6 +595,7 @@ export class TempleWorld {
     this.npcs = new NpcManager(this.scene)
     this.npcs.onSpeak = (speaker, text) => this.onNpcDialogue?.(speaker, text)
     this.avatarStand.add(this.chibi.root)
+    this.chibi.enableStarCloakMessenger()
     this.scene.add(this.avatarStand)
     this.placeAvatarAtStand()
     const arrowShape = new THREE.Shape()
@@ -583,6 +614,39 @@ export class TempleWorld {
     this.incenseGlow.position.set(0, 1.8, -2.6)
     this.scene.add(this.incenseGlow)
     this.initRestingCoins()
+    if (!isImmediate) {
+      this.initProgressiveLoading()
+    }
+  }
+
+  initProgressiveLoading(): void {
+    if (typeof window === 'undefined') return
+    const runNextSlice = () => {
+      if (this.courtyard.isProgressiveDone()) return
+      const t0 = performance.now()
+      this.courtyard.stepProgressive(2.5)
+      const elapsed = performance.now() - t0
+      if (elapsed >= 3.0) {
+        this.telemetry?.markTag('stage_load', elapsed)
+      }
+      if (!this.courtyard.isProgressiveDone()) {
+        if ('requestIdleCallback' in window) {
+          requestIdleCallback(runNextSlice, { timeout: 40 })
+        } else {
+          requestAnimationFrame(runNextSlice)
+        }
+      }
+    }
+    // 進入場景立即於背景啟動分幀（2.5ms切片）載入，極速平滑補齊各區域
+    if ('requestIdleCallback' in window) {
+      requestIdleCallback(runNextSlice, { timeout: 40 })
+    } else {
+      setTimeout(runNextSlice, 16)
+    }
+  }
+
+  flushProgressiveLoading(): void {
+    this.courtyard.flushAll()
   }
 
   private addMainHall(): void {
@@ -663,30 +727,41 @@ export class TempleWorld {
     dragonRelief.rotation.x = -Math.PI / 2 + 0.19
     hall.add(dragonRelief)
 
-    // White Stone Balustrades with Lotus Finials (月台漢白玉望柱與雲紋欄板，護衛於壁堵前方，保留龍門與虎門通暢)
+    // White Stone Balustrades with Lotus Finials (月台漢白玉望柱與雲紋欄板，護衛於壁堵前方，保留龍門與虎門通暢) - Batched
     const balustradeMat = makeMat('#d6cfc2', 0.88)
+    const balustradeGeoms: THREE.BufferGeometry[] = []
     for (const side of [-1, 1]) {
       // Railing panels between Center Gate and Side Gates
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.52, 0.14), balustradeMat)
-      rail.position.set(side * 3.6, 0.44, 7.0)
-      hall.add(rail)
+      const railG = new THREE.BoxGeometry(3.2, 0.52, 0.14)
+      railG.translate(side * 3.6, 0.44, 7.0)
+      balustradeGeoms.push(railG)
+
       // Lotus Finial Posts (蓮花望柱)
       for (const x of [side * 2.0, side * 3.6, side * 5.2]) {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.72, 0.2), balustradeMat)
-        post.position.set(x, 0.5, 7.0)
-        const lotusBud = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), balustradeMat)
-        lotusBud.position.set(x, 0.9, 7.0)
-        lotusBud.scale.set(0.9, 1.3, 0.9)
-        hall.add(post, lotusBud)
+        const postG = new THREE.BoxGeometry(0.2, 0.72, 0.2)
+        postG.translate(x, 0.5, 7.0)
+        balustradeGeoms.push(postG)
+
+        const lotusBudG = new THREE.SphereGeometry(0.12, 8, 8)
+        lotusBudG.scale(0.9, 1.3, 0.9)
+        lotusBudG.translate(x, 0.9, 7.0)
+        balustradeGeoms.push(lotusBudG)
       }
       // Outer flanking railings
-      const outerRail = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.52, 0.14), balustradeMat)
-      outerRail.position.set(side * 8.9, 0.44, 7.0)
-      hall.add(outerRail)
-      const outerPost = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.72, 0.2), balustradeMat)
-      outerPost.position.set(side * 9.6, 0.5, 7.0)
-      hall.add(outerPost)
+      const outerRailG = new THREE.BoxGeometry(1.4, 0.52, 0.14)
+      outerRailG.translate(side * 8.9, 0.44, 7.0)
+      balustradeGeoms.push(outerRailG)
+
+      const outerPostG = new THREE.BoxGeometry(0.2, 0.72, 0.2)
+      outerPostG.translate(side * 9.6, 0.5, 7.0)
+      balustradeGeoms.push(outerPostG)
     }
+    const mergedBalustrade = BufferGeometryUtils.mergeGeometries(balustradeGeoms, false)
+    for (const g of balustradeGeoms) g.dispose()
+    const balustradeMesh = new THREE.Mesh(mergedBalustrade, balustradeMat)
+    balustradeMesh.castShadow = false
+    balustradeMesh.receiveShadow = true
+    hall.add(balustradeMesh)
 
     // 2. Solid Back Wall with Wide Grand Passageway Doors to Rear Hall (神龕背牆與通往後殿之開闊穿堂大門)
     // Central Shrine Back Wall (中央主殿神龕實體背牆，寬 7.6m、通高 8.0m 直達大殿重檐屋架，兩側留出超過 5.1m 寬之超大穿堂通道)
@@ -881,6 +956,7 @@ export class TempleWorld {
           const column = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.44, 4.7, 16), cyanStone)
           column.position.set(x, 2.65, z)
           column.castShadow = true
+          this.registerOccluder(column)
           hall.add(column)
 
           // Spiral dragon body coils winding upward around column (金龍盤身雕花)
@@ -906,6 +982,7 @@ export class TempleWorld {
           const column = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 5.05, 12), red)
           column.position.set(x, 2.52, z)
           column.castShadow = true
+          this.registerOccluder(column)
           hall.add(column)
           const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.49, 0.49, 0.15, 12), gold)
           ring.position.set(x, 4.65, z)
@@ -934,21 +1011,41 @@ export class TempleWorld {
       hall.add(architrave)
     }
 
-    // Front Eave Dou-Gong Clusters (前簷三踩斗栱組，展現中式大木作卡榫工藝)
+    // Front Eave Dou-Gong Clusters (前簷三踩斗栱組，展現中式大木作卡榫工藝) - Batched
+    const goldBracketGeoms: THREE.BufferGeometry[] = []
+    const redBracketGeoms: THREE.BufferGeometry[] = []
     for (let x = -8.4; x <= 8.4; x += 1.4) {
-      const dougongGroup = new THREE.Group()
-      dougongGroup.position.set(x, 5.18, 5.45)
       // 坐斗 (Plinth block)
-      const baseBlock = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.34), gold)
+      const bG = new THREE.BoxGeometry(0.34, 0.16, 0.34)
+      bG.translate(x, 5.18, 5.45)
+      goldBracketGeoms.push(bG)
+
       // 橫栱 (Bow bracket arm)
-      const bowArm = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.12, 0.22), red)
-      bowArm.position.y = 0.12
+      const aG = new THREE.BoxGeometry(0.72, 0.12, 0.22)
+      aG.translate(x, 5.18 + 0.12, 5.45)
+      redBracketGeoms.push(aG)
+
       // 斜昂 (Cantilever rafter beak)
-      const beak = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.58), gold)
-      beak.position.set(0, 0.22, 0.16)
-      beak.rotation.x = 0.22
-      dougongGroup.add(baseBlock, bowArm, beak)
-      hall.add(dougongGroup)
+      const kG = new THREE.BoxGeometry(0.2, 0.14, 0.58)
+      kG.rotateX(0.22)
+      kG.translate(x, 5.18 + 0.22, 5.45 + 0.16)
+      goldBracketGeoms.push(kG)
+    }
+    if (goldBracketGeoms.length > 0) {
+      const mergedGold = BufferGeometryUtils.mergeGeometries(goldBracketGeoms, false)
+      for (const g of goldBracketGeoms) g.dispose()
+      const mGold = new THREE.Mesh(mergedGold, gold)
+      mGold.castShadow = false
+      mGold.receiveShadow = true
+      hall.add(mGold)
+    }
+    if (redBracketGeoms.length > 0) {
+      const mergedRed = BufferGeometryUtils.mergeGeometries(redBracketGeoms, false)
+      for (const g of redBracketGeoms) g.dispose()
+      const mRed = new THREE.Mesh(mergedRed, red)
+      mRed.castShadow = false
+      mRed.receiveShadow = true
+      hall.add(mRed)
     }
 
     // Left & Right triangular gable walls (兩側山牆三角填補，接合斜屋頂)
@@ -997,6 +1094,7 @@ export class TempleWorld {
     const caissonGlow = new THREE.PointLight('#fff0be', 2.4, 22, 1.4)
     caissonGlow.position.y = 0.35
     caisson.add(caissonGlow)
+    this.mainHallLights.push(caissonGlow)
 
     hall.add(caisson)
 
@@ -1004,21 +1102,25 @@ export class TempleWorld {
     const mainHallCenterLight = new THREE.PointLight('#fff3d6', 2.6, 26, 1.4)
     mainHallCenterLight.position.set(0, 4.4, 0.2)
     hall.add(mainHallCenterLight)
+    this.mainHallLights.push(mainHallCenterLight)
 
     // Grand Altar Bright Lamp (觀世音菩薩神龕主供桌前明耀壇燈)
     const altarBrightGlow = new THREE.PointLight('#ffe8a8', 2.2, 18, 1.4)
     altarBrightGlow.position.set(0, 3.2, -4.2)
     hall.add(altarBrightGlow)
+    this.mainHallLights.push(altarBrightGlow)
 
     // Flanking inner column palace lights (左右兩側走道與側壁暖金宮燈群)
     for (const side of [-1, 1]) {
       const innerAisleGlow = new THREE.PointLight('#ffc87a', 1.8, 16, 1.5)
       innerAisleGlow.position.set(side * 6.2, 3.6, 0.5)
       hall.add(innerAisleGlow)
+      this.mainHallLights.push(innerAisleGlow)
 
       const shrineSideGlow = new THREE.PointLight('#ffc070', 1.6, 14, 1.5)
       shrineSideGlow.position.set(side * 5.2, 3.4, -4.8)
       hall.add(shrineSideGlow)
+      this.mainHallLights.push(shrineSideGlow)
     }
 
     // Altar Base & Top (三聖同祀啞光黏土暖木神龕供桌：奶油白、蜜桃粉與暖金配色)
@@ -1354,15 +1456,32 @@ export class TempleWorld {
     plaqueText.position.set(0, 7.6, frontZ + 0.58)
     rear.add(plaqueText)
 
-    // Front Dou-Gong Bracket Clusters (前簷斗栱組)
+    // Front Dou-Gong Bracket Clusters (前簷斗栱組) - Batched
+    const rearGoldBracketGeoms: THREE.BufferGeometry[] = []
+    const rearRedBracketGeoms: THREE.BufferGeometry[] = []
     for (let x = -10.2; x <= 10.2; x += 1.7) {
-      const dg = new THREE.Group()
-      dg.position.set(x, 6.2, frontZ + 0.28)
-      const baseBlock = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.18, 0.38), gold)
-      const bowArm = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.14, 0.26), red)
-      bowArm.position.y = 0.14
-      dg.add(baseBlock, bowArm)
-      rear.add(dg)
+      const bG = new THREE.BoxGeometry(0.38, 0.18, 0.38)
+      bG.translate(x, 6.2, frontZ + 0.28)
+      rearGoldBracketGeoms.push(bG)
+      const aG = new THREE.BoxGeometry(0.88, 0.14, 0.26)
+      aG.translate(x, 6.2 + 0.14, frontZ + 0.28)
+      rearRedBracketGeoms.push(aG)
+    }
+    if (rearGoldBracketGeoms.length > 0) {
+      const mG = BufferGeometryUtils.mergeGeometries(rearGoldBracketGeoms, false)
+      for (const g of rearGoldBracketGeoms) g.dispose()
+      const meshG = new THREE.Mesh(mG, gold)
+      meshG.castShadow = false
+      meshG.receiveShadow = true
+      rear.add(meshG)
+    }
+    if (rearRedBracketGeoms.length > 0) {
+      const mR = BufferGeometryUtils.mergeGeometries(rearRedBracketGeoms, false)
+      for (const g of rearRedBracketGeoms) g.dispose()
+      const meshR = new THREE.Mesh(mR, red)
+      meshR.castShadow = false
+      meshR.receiveShadow = true
+      rear.add(meshR)
     }
 
     // 5. Solid Rear & Side Boundary Walls (後殿厚重殿牆，寬 23.2m x 高 6.8m)
@@ -1488,38 +1607,38 @@ export class TempleWorld {
     rear.add(rearCenterLight)
     this.rearHallLights.push(rearCenterLight)
 
-    // Flanking imperial column lanterns (後殿金柱原神璃月祥雲托架護持宮燈群)
+    // Flanking imperial column lanterns (後殿金柱原神璃月祥雲托架護持宮燈群，貼齊實際金柱 x = ±10.2, z = [2.2, -3.2])
     for (const side of [-1, 1]) {
-      for (const z of [1.5, -4.5]) {
+      for (const z of [2.2, -3.2]) {
         const sconce = new THREE.Group()
-        sconce.position.set(side * 7.5, 4.2, z)
-        // 祥雲托架金臂
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.08, 0.08), gold)
-        arm.position.x = -side * 0.22
+        sconce.position.set(side * 9.75, 4.2, z)
+        // 祥雲托架金臂（內端深入金柱表面，消除懸空）
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.08, 0.08), gold)
+        arm.position.x = -side * 0.14
         // 托架宮燈本體
         const sconceCap = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.22, 0.1, 6), gold)
-        sconceCap.position.set(-side * 0.42, 0.18, 0)
+        sconceCap.position.set(-side * 0.36, 0.18, 0)
         const sconceMat = makeMat('#e2442e', 0.4)
         sconceMat.emissive.set('#ff7830')
         sconceMat.emissiveIntensity = 0.85
         const sconceBody = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.36, 6), sconceMat)
-        sconceBody.position.set(-side * 0.42, 0, 0)
+        sconceBody.position.set(-side * 0.36, 0, 0)
         const sconceBase = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.1, 0.08, 6), gold)
-        sconceBase.position.set(-side * 0.42, -0.21, 0)
+        sconceBase.position.set(-side * 0.36, -0.21, 0)
         const sconceTassel = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.28, 5), makeMat('#d03628', 0.7))
-        sconceTassel.position.set(-side * 0.42, -0.38, 0)
+        sconceTassel.position.set(-side * 0.36, -0.38, 0)
         sconceTassel.rotation.x = Math.PI
         sconce.add(arm, sconceCap, sconceBody, sconceBase, sconceTassel)
         rear.add(sconce)
       }
 
       const colGlow = new THREE.PointLight('#ffca75', 1.8, 18, 1.5)
-      colGlow.position.set(side * 7.5, 4.2, 1.5)
+      colGlow.position.set(side * 9.39, 4.2, 2.2)
       rear.add(colGlow)
       this.rearHallLights.push(colGlow)
 
       const throneColGlow = new THREE.PointLight('#ffd280', 1.8, 18, 1.5)
-      throneColGlow.position.set(side * 7.5, 4.2, -4.5)
+      throneColGlow.position.set(side * 9.39, 4.2, -3.2)
       rear.add(throneColGlow)
       this.rearHallLights.push(throneColGlow)
     }
@@ -1738,7 +1857,7 @@ export class TempleWorld {
       leg.position.set(Math.cos(ang) * 0.46, 0.36, Math.sin(ang) * 0.46)
       leg.rotation.z = -Math.cos(ang) * 0.16
       leg.rotation.x = Math.sin(ang) * 0.16
-      leg.castShadow = true
+      leg.castShadow = false
       urn.add(leg)
     }
 
@@ -1753,7 +1872,7 @@ export class TempleWorld {
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.095, 10, 24), gold)
     rim.rotation.x = Math.PI / 2
     rim.position.y = 1.06
-    rim.castShadow = true
+    rim.castShadow = false
     const ashBed = new THREE.Mesh(new THREE.CircleGeometry(0.74, 20), makeMat('#5a5147', 0.96))
     ashBed.rotation.x = -Math.PI / 2
     ashBed.position.y = 1.04
@@ -1766,7 +1885,7 @@ export class TempleWorld {
       const ear = new THREE.Mesh(earGeo, bronze)
       ear.position.set(side * 0.86, 1.02, 0)
       ear.rotation.z = side === 1 ? -0.45 : Math.PI + 0.45
-      ear.castShadow = true
+      ear.castShadow = false
       const finial = new THREE.Mesh(earFinialGeo, gold)
       finial.position.set(side * 0.98, 1.24, 0)
       urn.add(ear, finial)
@@ -1806,7 +1925,7 @@ export class TempleWorld {
 
       const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 0.95, 8), bodyMat)
       body.position.set(lamp.position.x, 1.12, lamp.position.z)
-      body.castShadow = true
+      body.castShadow = false
       this.scene.add(body)
 
       // 八方金雕立柱護框
@@ -1848,43 +1967,6 @@ export class TempleWorld {
       this.scene.add(label)
     })
 
-    // Daily fortune lot box and numbered sticks.
-    const lotTable = new THREE.Group()
-    lotTable.position.set(-12, 0, 1.2)
-    const box = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.8, 1.5), red)
-    box.position.y = 1.05
-    const boxTop = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.2, 1.8), gold)
-    boxTop.position.y = 2.0
-    lotTable.add(box, boxTop)
-    const opening = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.08, 0.16), makeMat('#241c18'))
-    opening.position.set(0, 2.12, 0)
-    lotTable.add(opening)
-    for (let i = -2; i <= 2; i += 1) {
-      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.1 + Math.abs(i) * 0.06, 5), makeMat('#d0b277'))
-      stick.position.set(i * 0.19, 2.45 + Math.abs(i) * 0.03, 0)
-      stick.rotation.z = i * 0.04
-      lotTable.add(stick)
-    }
-    this.scene.add(lotTable)
-    this.physics.addStaticBox(new THREE.Vector3(-12, 1.05, 1.2), new THREE.Vector3(1.55, 2, 1.55))
-
-    // Wooden fish on a small stand.
-    const fishStand = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.42, 1.35), wood)
-    fishStand.position.set(8.5, 0.52, -8.5)
-    this.scene.add(fishStand)
-    const fish = new THREE.Mesh(new THREE.SphereGeometry(0.72, 18, 12), makeMat('#7a3a28', 0.48))
-    fish.scale.set(1.35, 0.72, 0.62)
-    fish.position.set(8.5, 1.18, -8.5)
-    this.woodfish.add(fish)
-    const fishEye = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), gold)
-    fishEye.position.set(7.93, 1.3, -8.92)
-    this.woodfish.add(fishEye)
-    this.scene.add(this.woodfish)
-    const mallet = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.72, 8), makeMat('#b9996b'))
-    mallet.position.set(9.2, 1.32, -8.5)
-    mallet.rotation.z = -0.6
-    this.woodfish.add(mallet)
-
     // Bell pavilion.
     const bellBase = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.4, 2.4), makeMat('#a58d69'))
     bellBase.position.set(15.2, 0.2, -8)
@@ -1924,7 +2006,6 @@ export class TempleWorld {
     recordFace.rotation.y = -Math.PI / 2
     this.scene.add(recordFace)
 
-    this.physics.addStaticBox(new THREE.Vector3(8.5, 0.5, -8.5), new THREE.Vector3(1.8, 1, 1.35))
     const bellBoxCollider = this.physics.addStaticBox(new THREE.Vector3(15.2, 0.6, -8), new THREE.Vector3(2.4, 1.2, 2.2))
     this.sideColliders.push({ collider: bellBoxCollider, origX: 15.2, y: 0.6, z: -8, isLeft: false })
     this.physics.addStaticBox(new THREE.Vector3(17.2, 0.9, 0.2), new THREE.Vector3(0.4, 1.7, 2.2))
@@ -2174,7 +2255,7 @@ export class TempleWorld {
       lanternGroup.add(cap)
 
       const body = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.15, 0.28, 6), lanternMat)
-      body.castShadow = true
+      body.castShadow = false
       lanternGroup.add(body)
 
       const baseRing = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.06, 6), gold)
@@ -2202,7 +2283,7 @@ export class TempleWorld {
   private addMarkers(): void {
     const colors: Record<ShrinePointId, string> = {
       incense: '#e8bb71', prayer: '#e8bb71', offerings: '#d8a45e', 'daily-lot': '#d8a45e', chess: '#a9c2a9',
-      lamps: '#edba61', woodfish: '#d68c63', bell: '#e8c77d', 'wishing-pool': '#a8d2c6', 'prayer-wall': '#e8c77d',
+      lamps: '#edba61', bell: '#e8c77d', 'wishing-pool': '#a8d2c6', 'prayer-wall': '#e8c77d',
       records: '#e8c77d', tiangong: '#f0c070', drum: '#d68c63', yuhuang: '#f5d77f', 'gold-furnace': '#e27b4e',
       'guanyin-dragon': '#ffea70', cushion: '#e5b968', 'sky-lantern': '#ff9b3d', 'market-portal': '#7fb7ad',
       'unicorn-portal': '#c084fc',
@@ -2972,7 +3053,8 @@ export class TempleWorld {
         petal.scale.set(0.95, 1.35, 0.52)
         petal.position.set(Math.cos(ang) * radius, y, Math.sin(ang) * radius)
         petal.rotation.set(0.28 * Math.cos(ang), -ang, -0.28 * Math.sin(ang))
-        petal.castShadow = true
+        petal.castShadow = false
+        petal.receiveShadow = true
         root.add(petal)
       }
     }
@@ -3169,15 +3251,80 @@ export class TempleWorld {
       root.add(bead)
     }
 
-    // The centre niche has an additional carved panel, so the primary portrait
-    // needs a slightly forward layer to remain visible above that panel.
-    this.replaceDeityWithPortrait(root, './assets/guanyin-golden-v2.png', 2.42, 3.62, 1.78, -0.1)
-
-    const statueGlow = new THREE.PointLight('#ffe5a8', 0.85, 8, 1.8)
-    statueGlow.position.set(0, 2.0, 0.75)
+    const statueGlow = new THREE.PointLight('#ffe5a8', 1.45, 9, 1.5)
+    statueGlow.position.set(0, 2.2, 1.1)
     root.add(statueGlow)
 
+    this.loadMainGuanyin3D(root, statueGlow)
+
     return root
+  }
+
+  /** 將大殿主祀觀世音菩薩置換為 3D 立體模型（guanyin-statue.glb），載入前先保留備援。 */
+  private loadMainGuanyin3D(root: THREE.Group, statueGlow: THREE.PointLight): void {
+    new GLTFLoader().load(
+      guanyinModelUrl,
+      gltf => {
+        const model = gltf.scene
+        const rawBounds = new THREE.Box3().setFromObject(model)
+        const rawSize = rawBounds.getSize(new THREE.Vector3())
+        if (!Number.isFinite(rawSize.y) || rawSize.y <= 0.01) {
+          console.warn('大殿觀音 3D 模型尺寸無效，退回平面金身。')
+          this.replaceDeityWithPortrait(root, './assets/guanyin-golden-v2.png', 2.42, 3.62, 1.78, -0.1)
+          return
+        }
+
+        const targetHeight = 2.85
+        model.scale.setScalar(targetHeight / rawSize.y)
+        const scaledBounds = new THREE.Box3().setFromObject(model)
+        const center = scaledBounds.getCenter(new THREE.Vector3())
+        model.position.set(-center.x, -scaledBounds.min.y, -center.z)
+        model.name = 'main-guanyin-3d'
+
+        model.traverse(obj => {
+          if (!(obj instanceof THREE.Mesh)) return
+          obj.castShadow = true
+          obj.receiveShadow = true
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
+          for (const m of mats) {
+            if (m instanceof THREE.MeshStandardMaterial) {
+              m.metalness = Math.min(m.metalness, 0.3)
+              m.roughness = Math.max(m.roughness, 0.45)
+              m.side = THREE.DoubleSide
+            } else if (m) {
+              m.side = THREE.DoubleSide
+            }
+          }
+        })
+
+        // 隱藏程序化泥塑幾何體，保留聖光點光源
+        root.traverse(child => {
+          if (child !== root && child !== statueGlow) {
+            child.visible = false
+          }
+        })
+
+        statueGlow.color.set('#fff0c4')
+        statueGlow.intensity = 2.0
+        statueGlow.distance = 10
+        statueGlow.position.set(0, 2.3, 1.65)
+
+        const holder = new THREE.Group()
+        holder.name = 'main-guanyin-3d-holder'
+        // Model's authored front faces +X; rotate -90 deg so Guanyin faces +Z (the hall & worshippers).
+        holder.rotation.y = -Math.PI / 2
+        // Keep the 3D statue clear of the carved centre-niche back panel behind it.
+        holder.position.z = 0.38
+        holder.add(model)
+        root.add(holder)
+        this.guanyinModelPlaced = true
+      },
+      undefined,
+      err => {
+        console.warn('大殿觀音 3D 模型載入失敗，退回平面金身。', err)
+        this.replaceDeityWithPortrait(root, './assets/guanyin-golden-v2.png', 2.42, 3.62, 1.78, -0.1)
+      },
+    )
   }
 
   /**
@@ -3353,7 +3500,7 @@ export class TempleWorld {
 
     root.traverse(obj => {
       if (obj instanceof THREE.Mesh) {
-        obj.castShadow = true
+        obj.castShadow = false
         obj.receiveShadow = true
       }
     })
@@ -3555,7 +3702,7 @@ export class TempleWorld {
 
     root.traverse(obj => {
       if (obj instanceof THREE.Mesh) {
-        obj.castShadow = true
+        obj.castShadow = false
         obj.receiveShadow = true
       }
     })
@@ -3854,7 +4001,7 @@ export class TempleWorld {
 
       unit.traverse(obj => {
         if (obj instanceof THREE.Mesh) {
-          obj.castShadow = true
+          obj.castShadow = false
           obj.receiveShadow = true
         }
       })
@@ -4037,7 +4184,11 @@ export class TempleWorld {
     // 4. 金光神聖氛圍燈 (Golden Aura PointLight)
     const auraLight = new THREE.PointLight('#ffe082', 1.4, 16, 2)
     auraLight.position.set(0, 4.5, 0)
+    auraLight.userData.origIntensity = 1.4
+    auraLight.intensity = 0
+    auraLight.visible = true
     root.add(auraLight)
+    this.dragonGuanyinLights.push(auraLight)
 
     // 5. 動態氣場：基座周圍緩慢上升的金色粒子特效 (Golden Ascending Aura Particles)
     const particleCount = 200
@@ -4328,6 +4479,7 @@ export class TempleWorld {
   applyQuality(quality: Quality): void {
     this.pbr.applyQuality(quality)
     this.mainHallRoof3D?.applyQuality(quality)
+    this.sun.castShadow = quality !== 'low'
     const mapSize = quality === 'low' ? 512 : quality === 'medium' ? 1024 : 2048
     if (this.shadowMapResolution !== mapSize) {
       this.shadowMapResolution = mapSize
@@ -4600,7 +4752,6 @@ export class TempleWorld {
       const id = action.slice(6) as OfferingId
       this.addOffering(id, offeringCounts?.[id] ?? 1)
     }
-    if (action === 'woodfish') this.woodfishImpulse = 0.2
     if (action === 'bell') this.bellImpulse = 0.23
     if (action === 'drum') this.drumImpulse = 0.35
     if (action === 'coin') this.tossWishCoin(options?.playerPos, options?.onSplash)
@@ -4613,6 +4764,10 @@ export class TempleWorld {
     }
   }
 
+  getGpuComputeNodes(dt: number): unknown[] {
+    return this.courtyard ? this.courtyard.getGpuComputeNodes(dt) : []
+  }
+
   update(dt: number, time: number, playerPosition: THREE.Vector3, activePoint: ShrinePointId | null, camera?: THREE.Camera): void {
     if (this.marketPortalSwirl) this.marketPortalSwirl.rotation.y += dt * 0.45
     if (this.unicornPortalSwirl) this.unicornPortalSwirl.rotation.y += dt * 0.52
@@ -4620,14 +4775,70 @@ export class TempleWorld {
     const backWallZ = this.mainHallZ - 6.5 * this.mainHallScale
     const sideWallX = 9.5 * this.mainHallScale
     const insideHall = playerPosition.z < frontThresholdZ && playerPosition.z > backWallZ && Math.abs(playerPosition.x) < sideWallX
-    this.roof.visible = !insideHall
-    const insideRear = playerPosition.z < -16.5 && playerPosition.z > -33.5 && Math.abs(playerPosition.x) < 12.0
-    this.rearRoof.visible = !insideRear
+    if (this.roof.visible !== !insideHall) {
+      this.roof.visible = !insideHall
+    }
 
-    // 分區 PointLight 最佳化：遠離後殿（z > 10m）時暫停後殿內部點光，進入前庭中後段與主殿即自動開啟，完全保留原有照明
-    const enableRearLights = playerPosition.z < 10.0
-    for (const light of this.rearHallLights) {
-      light.visible = enableRearLights
+    const insideRear = playerPosition.z < -16.5 && playerPosition.z > -33.5 && Math.abs(playerPosition.x) < 12.0
+    // 維持後殿群組與點光始終可見（僅切換 intensity），避免於 z = 14 / z = 8 觸發 WebGL 同步著色器重編譯造成十數秒卡頓
+    if (this.rearHallGroup && !this.rearHallGroup.visible) {
+      this.rearHallGroup.visible = true
+    }
+    const rearRoofVis = !insideRear
+    if (this.rearRoof.visible !== rearRoofVis) {
+      this.rearRoof.visible = rearRoofVis
+    }
+
+    // 1. 後殿點光（遲滯範圍：進入 z < 8.0 開啟，離開 z > 12.0 關閉；僅調 intensity 維持 visible = true）
+    const shouldRearActive = playerPosition.z < 8.0 ? true : (playerPosition.z > 12.0 ? false : (this.rearLightsActive ?? false))
+    if (this.rearLightsActive !== shouldRearActive) {
+      this.rearLightsActive = shouldRearActive
+      this.telemetry?.markTag('zone_light')
+      for (const light of this.rearHallLights) {
+        if (light.userData.origIntensity === undefined) light.userData.origIntensity = light.intensity || 1.0
+        light.visible = true
+        light.intensity = shouldRearActive ? light.userData.origIntensity : 0
+      }
+    }
+
+    // 2. 主殿點光（遲滯範圍：進入 z < 32 且 z > -14 且 |x| < 24 開啟；離開 z > 36 或 z < -18 或 |x| > 28 關閉）
+    const absX = Math.abs(playerPosition.x)
+    const inMainZone = playerPosition.z < 32.0 && playerPosition.z > -14.0 && absX < 24.0
+    const outMainZone = playerPosition.z > 36.0 || playerPosition.z < -18.0 || absX > 28.0
+    const shouldMainActive = inMainZone ? true : (outMainZone ? false : (this.mainHallLightsActive ?? true))
+    if (this.mainHallLightsActive !== shouldMainActive) {
+      this.mainHallLightsActive = shouldMainActive
+      this.telemetry?.markTag('zone_light')
+      for (const light of this.mainHallLights) {
+        if (light.userData.origIntensity === undefined) light.userData.origIntensity = light.intensity || 1.0
+        light.intensity = shouldMainActive ? light.userData.origIntensity : 0
+      }
+    }
+
+    // 3. 昇龍觀音聖境點光與預載（遲滯範圍：進入 x < -22 開啟，離開 x > -18 關閉）
+    if (!this.courtyard.isProgressiveDone()) {
+      if (playerPosition.x < -10.0) {
+        const t0 = performance.now()
+        this.courtyard.stepProgressive(2.5)
+        const elapsed = performance.now() - t0
+        if (elapsed >= 3.0) {
+          this.telemetry?.markTag('stage_load', elapsed)
+        }
+      }
+      if (playerPosition.x < -22.0) {
+        this.courtyard.ensureSacredTrailEssential(2.5)
+      }
+    }
+
+    const shouldSanctuaryActive = playerPosition.x < -22.0 ? true : (playerPosition.x > -18.0 ? false : (this.sanctuaryLightsActive ?? false))
+    if (this.sanctuaryLightsActive !== shouldSanctuaryActive) {
+      this.sanctuaryLightsActive = shouldSanctuaryActive
+      this.telemetry?.markTag('zone_light')
+      for (const light of this.dragonGuanyinLights) {
+        if (light.userData.origIntensity === undefined) light.userData.origIntensity = light.intensity || 1.0
+        light.intensity = shouldSanctuaryActive ? light.userData.origIntensity : 0
+      }
+      this.courtyard.setSanctuaryLightsVisible(shouldSanctuaryActive)
     }
 
     // 跟隨式紋素對齊陰影（Texel-Snapped Following Shadow Camera）：維持 ±34m 高密度陰影並防止移動時陰影抖動閃爍
@@ -4796,10 +5007,8 @@ export class TempleWorld {
       c.mesh.position.x = c.x
       c.mesh.position.y = c.y + Math.sin(time * 0.35 + c.z) * 0.35
     }
-    this.woodfishImpulse = THREE.MathUtils.damp(this.woodfishImpulse, 0, 11, dt)
     this.bellImpulse = THREE.MathUtils.damp(this.bellImpulse, 0, 5.5, dt)
     this.drumImpulse = THREE.MathUtils.damp(this.drumImpulse, 0, 7.5, dt)
-    this.woodfish.rotation.x = Math.sin(this.woodfishImpulse * 7) * this.woodfishImpulse
     this.bell.rotation.z = Math.sin(this.bellImpulse * 10) * this.bellImpulse
     const drumScale = 1 + Math.sin(this.drumImpulse * 22) * this.drumImpulse * 0.22
     this.drum.scale.set(drumScale, drumScale, 1)
@@ -4963,7 +5172,7 @@ export class TempleWorld {
       for (let i = 0; i < 3; i += 1) {
         const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 9), makeMat(['#c05235', '#dda74c', '#9c6040'][i]))
         fruit.position.set(x + (i - 1) * 0.23, 0.36 + (i === 1 ? 0.16 : 0), z)
-        fruit.castShadow = true
+        fruit.castShadow = false
         this.offeringDisplay.add(fruit)
       }
     } else {
@@ -5003,7 +5212,7 @@ export class TempleWorld {
     const coin = new THREE.Group()
     // Outer disc with larger size & brilliant golden luster
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.038, 24), this.coinGoldMat)
-    disc.castShadow = true
+    disc.castShadow = false
     coin.add(disc)
     // Raised golden rim
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.018, 6, 24), this.coinGoldMat)

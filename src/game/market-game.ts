@@ -122,7 +122,25 @@ export class MarketGame {
     this.elevation = DEFAULT_ELEVATION
     this.targetElevation = DEFAULT_ELEVATION
     this.cameraZoom = window.innerHeight > window.innerWidth ? SHARED_ORTHO_CAMERA_CONFIG.zoom * 0.78 : SHARED_ORTHO_CAMERA_CONFIG.zoom
-    this.cameraReady = false
+    const aspect = Math.max(0.5, window.innerWidth / Math.max(1, window.innerHeight))
+    const halfH = SHARED_ORTHO_CAMERA_CONFIG.frustumSize / 2
+    this.camera.top = halfH
+    this.camera.bottom = -halfH
+    this.camera.right = halfH * aspect
+    this.camera.left = -halfH * aspect
+    this.camera.zoom = this.cameraZoom
+    this.camera.updateProjectionMatrix()
+    this.cameraTarget.set(spawn.x, spawn.y + SHARED_ORTHO_CAMERA_CONFIG.lookHeight, spawn.z)
+    const horiz = Math.cos(this.elevation) * CAMERA_DISTANCE
+    const vert = Math.sin(this.elevation) * CAMERA_DISTANCE
+    this.camera.position.set(
+      this.cameraTarget.x + Math.sin(this.azimuth) * horiz,
+      this.cameraTarget.y + vert,
+      this.cameraTarget.z + Math.cos(this.azimuth) * horiz,
+    )
+    this.camera.lookAt(this.cameraTarget)
+    this.camera.updateMatrixWorld()
+    this.cameraReady = true
     this.clearMoveTarget()
     this.world.setHoveredPoint(null)
     this.audio.play('chime')
@@ -177,10 +195,16 @@ export class MarketGame {
     if (!target) return
     if (this.mode === 'panel') this.closePanel()
     else if (this.mode !== 'explore') this.startExplore()
-    this.moveTarget = new THREE.Vector3(target.position.x, 0, target.position.z)
-    this.pendingInteractId = id
-    this.world.setGroundCursor(target.position.x, target.position.z, true)
+    this.beginWalkTo(target)
     this.audio.play('ui')
+  }
+
+  /** 啟動攤位自動導引，並回報 UI，避免玩家誤認點擊沒有反應。 */
+  private beginWalkTo(target: MarketPoint): void {
+    this.moveTarget = new THREE.Vector3(target.position.x, 0, target.position.z)
+    this.pendingInteractId = target.id
+    this.world.setGroundCursor(target.position.x, target.position.z, true)
+    window.dispatchEvent(new CustomEvent('market:walk-start', { detail: target }))
   }
 
   private clearMoveTarget(): void {
@@ -243,9 +267,7 @@ export class MarketGame {
           this.clearMoveTarget()
           window.dispatchEvent(new CustomEvent('market:interact', { detail: target.id }))
         } else {
-          this.moveTarget = new THREE.Vector3(target.position.x, 0, target.position.z)
-          this.pendingInteractId = target.id
-          this.world.setGroundCursor(target.position.x, target.position.z, true)
+          this.beginWalkTo(target)
         }
         return
       }
@@ -266,9 +288,7 @@ export class MarketGame {
 
     const clickedPoint = this.world.nearestPoint(hit)
     if (clickedPoint) {
-      this.moveTarget = new THREE.Vector3(clickedPoint.position.x, 0, clickedPoint.position.z)
-      this.pendingInteractId = clickedPoint.id
-      this.world.setGroundCursor(clickedPoint.position.x, clickedPoint.position.z, true)
+      this.beginWalkTo(clickedPoint)
     } else {
       this.moveTarget = new THREE.Vector3(hit.x, 0, hit.z)
       this.pendingInteractId = null
