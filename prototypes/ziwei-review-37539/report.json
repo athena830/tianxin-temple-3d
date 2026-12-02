@@ -1,0 +1,407 @@
+{
+  "desktop": {
+    "fullscreen": {
+      "version": "VER 3.75.39",
+      "background": "linear-gradient(rgba(16, 9, 34, 0.34) 0%, rgba(16, 9, 36, 0.62) 55%, rgba(12, 7, 26, 0.84) 100%), url(\"http://127.0.0.1:5240/assets/ziwei-hall-background-desktop.jpg\"), none",
+      "hud": "none",
+      "docOverflow": false,
+      "fields": [
+        {
+          "name": "alias",
+          "value": "",
+          "type": "text"
+        },
+        {
+          "name": "date",
+          "value": "1995-06-15",
+          "type": "date"
+        },
+        {
+          "name": "gender",
+          "value": "female",
+          "type": "select-one"
+        },
+        {
+          "name": "time",
+          "value": "12:00",
+          "type": "time"
+        },
+        {
+          "name": "timeUnknown",
+          "value": "on",
+          "type": "checkbox"
+        },
+        {
+          "name": "country",
+          "value": "台灣",
+          "type": "text"
+        },
+        {
+          "name": "city",
+          "value": "台北市",
+          "type": "text"
+        }
+      ]
+    },
+    "invalid": "請填寫出生地的國家／地區與城市。",
+    "chart": {
+      "summary": "國曆 2000-08-16 ・ 農曆 二〇〇〇年七月十七",
+      "metadata": [
+        "出生時辰\n寅時（03:00~05:00）",
+        "五行局\n木三局",
+        "命主 ／ 身主\n破軍 ／ 文昌"
+      ],
+      "palaces": [
+        {
+          "text": "財帛\n寅\n武曲、天相\n天馬",
+          "life": false
+        },
+        {
+          "text": "子女\n卯\n太陽、天梁",
+          "life": false
+        },
+        {
+          "text": "夫妻\n辰\n七殺\n右弼、火星",
+          "life": false
+        },
+        {
+          "text": "兄弟\n巳\n天機",
+          "life": false
+        },
+        {
+          "text": "命宮\n午\n紫微\n文曲",
+          "life": true
+        },
+        {
+          "text": "父母\n未\n—\n天鉞、陀羅",
+          "life": false
+        },
+        {
+          "text": "福德\n申\n破軍\n文昌、祿存",
+          "life": false
+        },
+        {
+          "text": "田宅\n酉\n—\n地空、擎羊",
+          "life": false
+        },
+        {
+          "text": "官祿\n身宮\n戌\n廉貞、天府\n左輔",
+          "life": false
+        },
+        {
+          "text": "僕役\n亥\n太陰",
+          "life": false
+        },
+        {
+          "text": "遷移\n子\n貪狼\n鈴星",
+          "life": false
+        },
+        {
+          "text": "疾厄\n丑\n天同、巨門\n天魁、地劫",
+          "life": false
+        }
+      ],
+      "transformations": "生年四化：武曲化權（財帛）、太陽化祿（子女）、太陰化科（僕役）、天同化忌（疾厄）",
+      "formula": "命宮主星為「紫微」。這是自我觀察的起點，不是對性格、事件或結果的保證。",
+      "date": "2000-08-16",
+      "region": {
+        "x": 286,
+        "y": 1128.09375,
+        "width": 868,
+        "height": 356,
+        "top": 1128.09375,
+        "right": 1154,
+        "bottom": 1484.09375,
+        "left": 286
+      },
+      "layout": "209.5px 209.5px 209.5px 209.5px"
+    },
+    "widthIssue": {
+      "document": 1440,
+      "viewport": 1440,
+      "gridScroll": 868,
+      "gridClient": 868
+    },
+    "saved": 0,
+    "cleared": "[{\"id\":\"1795828973476-qwvv0z\",\"createdAt\":1795828973476,\"label\":\"測試代號\",\"input\":{\"alias\":\"測試代號\",\"date\":\"2000-08-16\",\"time\":\"04:30\",\"timeUnknown\":false,\"country\":\"台灣\",\"city\":\"台北市\",\"gender\":\"female\"},\"chart\":{\"engine\":{\"name\":\"iztro\",\"version\":\"2.6.5\"},\"solarDate\":\"2000-08-16\",\"lunarDate\":\"二〇〇〇年七月十七\",\"timeLabel\":\"寅時\",\"timeRange\":\"03:00~05:00\",\"timeUncertain\":false,\"soul\":\"破軍\",\"body\":\"文昌\",\"fiveElementsClass\":\"木三局\",\"palaces\":[{\"name\":\"財帛\",\"earthlyBranch\":\"寅\",\"isBodyPalace\":false,\"majorStars\":[\"武曲\",\"天相\"],\"minorStars\":[\"天馬\"]},{\"name\":\"子女\",\"earthlyBranch\":\"卯\",\"isBodyPalace\":false,\"majorStars\":[\"太陽\",\"天梁\"],\"minorStars\":[]},{\"name\":\"夫妻\",\"earthlyBranch\":\"辰\",\"isBodyPalace\":false,\"majorStars\":[\"七殺\"],\"minorStars\":[\"右弼\",\"火星\"]},{\"name\":\"兄弟\",\"earthlyBranch\":\"巳\",\"isBodyPalace\":false,\"majorStars\":[\"天機\"],\"minorStars\":[]},{\"name\":\"命宮\",\"earthlyBranch\":\"午\",\"isBodyPalace\":false,\"majorStars\":[\"紫微\"],\"minorStars\":[\"文曲\"]},{\"name\":\"父母\",\"earthlyBranch\":\"未\",\"isBodyPalace\":false,\"majorStars\":[],\"minorStars\":[\"天鉞\",\"陀羅\"]},{\"name\":\"福德\",\"earthlyBranch\":\"申\",\"isBodyPalace\":false,\"majorStars\":[\"破軍\"],\"minorStars\":[\"文昌\",\"祿存\"]},{\"name\":\"田宅\",\"earthlyBranch\":\"酉\",\"isBodyPalace\":false,\"majorStars\":[],\"minorStars\":[\"地空\",\"擎羊\"]},{\"name\":\"官祿\",\"earthlyBranch\":\"戌\",\"isBodyPalace\":true,\"majorStars\":[\"廉貞\",\"天府\"],\"minorStars\":[\"左輔\"]},{\"name\":\"僕役\",\"earthlyBranch\":\"亥\",\"isBodyPalace\":false,\"majorStars\":[\"太陰\"],\"minorStars\":[]},{\"name\":\"遷移\",\"earthlyBranch\":\"子\",\"isBodyPalace\":false,\"majorStars\":[\"貪狼\"],\"minorStars\":[\"鈴星\"]},{\"name\":\"疾厄\",\"earthlyBranch\":\"丑\",\"isBodyPalace\":false,\"majorStars\":[\"天同\",\"巨門\"],\"minorStars\":[\"天魁\",\"地劫\"]}],\"transformations\":[{\"star\":\"武曲\",\"kind\":\"權\",\"palace\":\"財帛\"},{\"star\":\"太陽\",\"kind\":\"祿\",\"palace\":\"子女\"},{\"star\":\"太陰\",\"kind\":\"科\",\"palace\":\"僕役\"},{\"star\":\"天同\",\"kind\":\"忌\",\"palace\":\"疾厄\"}],\"reflection\":\"命宮主星為「紫微」。這是自我觀察的起點，不是對性格、事件或結果的保證。\"}}]",
+    "uncertain": "你標示出生時間不確定：本盤暫以早子時作為技術參考，命宮、身宮與星曜位置可能不同，請勿作精準判讀。",
+    "hdVisible": true,
+    "closed": true,
+    "world": {
+      "world": "market",
+      "mode": "explore"
+    },
+    "afterSubmitRequests": [],
+    "errors": []
+  },
+  "mobile": {
+    "fullscreen": {
+      "version": "VER 3.75.39",
+      "background": "linear-gradient(rgba(16, 9, 34, 0.28) 0%, rgba(16, 9, 36, 0.56) 42%, rgba(12, 7, 26, 0.86) 100%), url(\"http://127.0.0.1:5240/assets/ziwei-hall-background-mobile.jpg\"), none",
+      "hud": "none",
+      "docOverflow": false,
+      "fields": [
+        {
+          "name": "alias",
+          "value": "",
+          "type": "text"
+        },
+        {
+          "name": "date",
+          "value": "1995-06-15",
+          "type": "date"
+        },
+        {
+          "name": "gender",
+          "value": "female",
+          "type": "select-one"
+        },
+        {
+          "name": "time",
+          "value": "12:00",
+          "type": "time"
+        },
+        {
+          "name": "timeUnknown",
+          "value": "on",
+          "type": "checkbox"
+        },
+        {
+          "name": "country",
+          "value": "台灣",
+          "type": "text"
+        },
+        {
+          "name": "city",
+          "value": "台北市",
+          "type": "text"
+        }
+      ]
+    },
+    "invalid": "請填寫出生地的國家／地區與城市。",
+    "chart": {
+      "summary": "國曆 2000-08-16 ・ 農曆 二〇〇〇年七月十七",
+      "metadata": [
+        "出生時辰\n寅時（03:00~05:00）",
+        "五行局\n木三局",
+        "命主 ／ 身主\n破軍 ／ 文昌"
+      ],
+      "palaces": [
+        {
+          "text": "財帛\n寅\n武曲、天相\n天馬",
+          "life": false
+        },
+        {
+          "text": "子女\n卯\n太陽、天梁",
+          "life": false
+        },
+        {
+          "text": "夫妻\n辰\n七殺\n右弼、火星",
+          "life": false
+        },
+        {
+          "text": "兄弟\n巳\n天機",
+          "life": false
+        },
+        {
+          "text": "命宮\n午\n紫微\n文曲",
+          "life": true
+        },
+        {
+          "text": "父母\n未\n—\n天鉞、陀羅",
+          "life": false
+        },
+        {
+          "text": "福德\n申\n破軍\n文昌、祿存",
+          "life": false
+        },
+        {
+          "text": "田宅\n酉\n—\n地空、擎羊",
+          "life": false
+        },
+        {
+          "text": "官祿\n身宮\n戌\n廉貞、天府\n左輔",
+          "life": false
+        },
+        {
+          "text": "僕役\n亥\n太陰",
+          "life": false
+        },
+        {
+          "text": "遷移\n子\n貪狼\n鈴星",
+          "life": false
+        },
+        {
+          "text": "疾厄\n丑\n天同、巨門\n天魁、地劫",
+          "life": false
+        }
+      ],
+      "transformations": "生年四化：武曲化權（財帛）、太陽化祿（子女）、太陰化科（僕役）、天同化忌（疾厄）",
+      "formula": "命宮主星為「紫微」。這是自我觀察的起點，不是對性格、事件或結果的保證。",
+      "date": "2000-08-16",
+      "region": {
+        "x": 80,
+        "y": 1158.46875,
+        "width": 230,
+        "height": 739.140625,
+        "top": 1158.46875,
+        "right": 310,
+        "bottom": 1897.609375,
+        "left": 80
+      },
+      "layout": "110px 110px"
+    },
+    "widthIssue": {
+      "document": 390,
+      "viewport": 390,
+      "gridScroll": 230,
+      "gridClient": 230
+    },
+    "saved": 1,
+    "cleared": null,
+    "uncertain": "你標示出生時間不確定：本盤暫以早子時作為技術參考，命宮、身宮與星曜位置可能不同，請勿作精準判讀。",
+    "hdVisible": true,
+    "closed": true,
+    "world": {
+      "world": "market",
+      "mode": "explore"
+    },
+    "afterSubmitRequests": [],
+    "errors": []
+  },
+  "narrow": {
+    "fullscreen": {
+      "version": "VER 3.75.39",
+      "background": "linear-gradient(rgba(16, 9, 34, 0.28) 0%, rgba(16, 9, 36, 0.56) 42%, rgba(12, 7, 26, 0.86) 100%), url(\"http://127.0.0.1:5240/assets/ziwei-hall-background-mobile.jpg\"), none",
+      "hud": "none",
+      "docOverflow": false,
+      "fields": [
+        {
+          "name": "alias",
+          "value": "",
+          "type": "text"
+        },
+        {
+          "name": "date",
+          "value": "1995-06-15",
+          "type": "date"
+        },
+        {
+          "name": "gender",
+          "value": "female",
+          "type": "select-one"
+        },
+        {
+          "name": "time",
+          "value": "12:00",
+          "type": "time"
+        },
+        {
+          "name": "timeUnknown",
+          "value": "on",
+          "type": "checkbox"
+        },
+        {
+          "name": "country",
+          "value": "台灣",
+          "type": "text"
+        },
+        {
+          "name": "city",
+          "value": "台北市",
+          "type": "text"
+        }
+      ]
+    },
+    "invalid": "請填寫出生地的國家／地區與城市。",
+    "chart": {
+      "summary": "國曆 2000-08-16 ・ 農曆 二〇〇〇年七月十七",
+      "metadata": [
+        "出生時辰\n寅時（03:00~05:00）",
+        "五行局\n木三局",
+        "命主 ／ 身主\n破軍 ／ 文昌"
+      ],
+      "palaces": [
+        {
+          "text": "財帛\n寅\n武曲、天相\n天馬",
+          "life": false
+        },
+        {
+          "text": "子女\n卯\n太陽、天梁",
+          "life": false
+        },
+        {
+          "text": "夫妻\n辰\n七殺\n右弼、火星",
+          "life": false
+        },
+        {
+          "text": "兄弟\n巳\n天機",
+          "life": false
+        },
+        {
+          "text": "命宮\n午\n紫微\n文曲",
+          "life": true
+        },
+        {
+          "text": "父母\n未\n—\n天鉞、陀羅",
+          "life": false
+        },
+        {
+          "text": "福德\n申\n破軍\n文昌、祿存",
+          "life": false
+        },
+        {
+          "text": "田宅\n酉\n—\n地空、擎羊",
+          "life": false
+        },
+        {
+          "text": "官祿\n身宮\n戌\n廉貞、天府\n左輔",
+          "life": false
+        },
+        {
+          "text": "僕役\n亥\n太陰",
+          "life": false
+        },
+        {
+          "text": "遷移\n子\n貪狼\n鈴星",
+          "life": false
+        },
+        {
+          "text": "疾厄\n丑\n天同、巨門\n天魁、地劫",
+          "life": false
+        }
+      ],
+      "transformations": "生年四化：武曲化權（財帛）、太陽化祿（子女）、太陰化科（僕役）、天同化忌（疾厄）",
+      "formula": "命宮主星為「紫微」。這是自我觀察的起點，不是對性格、事件或結果的保證。",
+      "date": "2000-08-16",
+      "region": {
+        "x": 72,
+        "y": 1158.671875,
+        "width": 216,
+        "height": 1454,
+        "top": 1158.671875,
+        "right": 288,
+        "bottom": 2612.671875,
+        "left": 72
+      },
+      "layout": "216px"
+    },
+    "widthIssue": {
+      "document": 360,
+      "viewport": 360,
+      "gridScroll": 216,
+      "gridClient": 216
+    },
+    "saved": 1,
+    "cleared": null,
+    "uncertain": "你標示出生時間不確定：本盤暫以早子時作為技術參考，命宮、身宮與星曜位置可能不同，請勿作精準判讀。",
+    "hdVisible": true,
+    "closed": true,
+    "world": {
+      "world": "market",
+      "mode": "explore"
+    },
+    "afterSubmitRequests": [],
+    "errors": []
+  }
+}

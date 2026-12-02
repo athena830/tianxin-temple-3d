@@ -441,8 +441,21 @@ export class TempleGame {
         this.onGuide(this.guide, d)
       }
     }
-    if (free && this.ritualLeft <= 0 && this.input.consume('interact') && this.active) window.dispatchEvent(new CustomEvent('temple:interact', { detail: this.active.id }))
-    else this.input.consume('interact')
+    if (free && this.ritualLeft <= 0 && this.input.consume('interact')) {
+      if (this.active) {
+        window.dispatchEvent(new CustomEvent('temple:interact', { detail: this.active.id }))
+      } else {
+        this.world.chibi.triggerPray(2.8)
+        this.audio.play('chime')
+        if (this.world.chibi.getAvatarForm() === 'fortune_spirit_dog') {
+          window.dispatchEvent(new CustomEvent('temple:toast', { detail: '招福靈犬雙爪合十虔誠拜拜，祈願平安順遂！' }))
+        } else {
+          window.dispatchEvent(new CustomEvent('temple:toast', { detail: '虔誠合十祈願，願心想事成、平安吉祥。' }))
+        }
+      }
+    } else {
+      this.input.consume('interact')
+    }
     const clicks = this.input.takeClicks()
     if (free && this.ritualLeft <= 0 && clicks.length) this.onClickResult(this.pick(clicks[clicks.length - 1]))
   }
@@ -452,6 +465,20 @@ export class TempleGame {
     const rect = this.renderer.gl.domElement.getBoundingClientRect()
     const ndc = new THREE.Vector2(((client.x - rect.left) / rect.width) * 2 - 1, -((client.y - rect.top) / rect.height) * 2 + 1)
     this.raycaster.setFromCamera(ndc, this.camera)
+
+    // 點擊玩家自身角色時直接觸發坐立雙爪合十拜拜互動（不觸發地面走動）
+    const avatarHits = this.raycaster.intersectObject(this.world.chibi.root, true)
+    if (avatarHits.length > 0 && avatarHits[0].distance < 8.5) {
+      this.world.chibi.triggerPray(2.8)
+      this.audio.play('chime')
+      if (this.world.chibi.getAvatarForm() === 'fortune_spirit_dog') {
+        window.dispatchEvent(new CustomEvent('temple:toast', { detail: '招福靈犬雙爪合十虔誠拜拜，祈願平安順遂！' }))
+      } else {
+        window.dispatchEvent(new CustomEvent('temple:toast', { detail: '虔誠合十祈願，願心想事成、平安吉祥。' }))
+      }
+      return null
+    }
+
     const ignore = new Set([...this.world.pickIgnore, this.clickMarker])
     const visible = (o: THREE.Object3D | null): boolean => {
       for (let n = o; n; n = n.parent) { if (!n.visible || ignore.has(n)) return false }
@@ -536,13 +563,17 @@ export class TempleGame {
       }
     }
 
-    // 1. Check if clicked on or near a shrine interactive station
+    // 1. Check if clicked on a station marker ring (tight 0.95m) or directly on the station object/target
     let best: ShrinePoint | null = null
-    let bestD = 2.4
+    let bestD = 2.2
     let targetApproach: [number, number] | null = null
     this.world.points.forEach((point, i) => {
       const [tx, tz] = POINT_TARGETS[i]
-      const d = Math.min(Math.hypot(hit.point.x - point.position.x, hit.point.z - point.position.z), Math.hypot(hit.point.x - tx, hit.point.z - tz))
+      const distMarker = Math.hypot(hit.point.x - point.position.x, hit.point.z - point.position.z)
+      const distTarget = Math.hypot(hit.point.x - tx, hit.point.z - tz)
+      const markerHit = distMarker < 0.95 ? distMarker : Infinity
+      const targetHit = distTarget < 2.2 && (hit.point.y > 0.35 || distTarget < 1.25) ? distTarget : Infinity
+      const d = Math.min(markerHit, targetHit)
       if (d < bestD) { bestD = d; best = point; targetApproach = [tx, tz] }
     })
     const point = best as ShrinePoint | null
@@ -747,15 +778,21 @@ export class TempleGame {
     const tWorld = performance.now() - tWorld0
 
     const tRend0 = performance.now()
+    for (const node of this.world.getGpuComputeNodes(frameSeconds)) {
+      this.renderer.compute(node)
+    }
     this.renderer.render(this.world.scene, this.camera)
     const tRend = performance.now() - tRend0
     this.telemetry.markTag('renderer', tRend)
 
     const totalFrameMs = performance.now() - tFrameStart
     if (totalFrameMs > 100) {
-      const glInfo = this.renderer.gl?.info
-      const progCount = glInfo?.programs?.length ?? '?'
-      const calls = glInfo?.render?.calls ?? '?'
+      const glInfo = this.renderer.gl?.info as {
+        render?: { calls?: number; drawCalls?: number; triangles?: number }
+        programs?: { length: number }
+      } | undefined
+      const progCount = glInfo?.programs?.length ?? 'WebGPU'
+      const calls = glInfo?.render?.drawCalls ?? glInfo?.render?.calls ?? '?'
       const tris = glInfo?.render?.triangles ?? '?'
       console.warn(`[PerfWarning] Long frame detected: ${totalFrameMs.toFixed(1)}ms (world: ${tWorld.toFixed(1)}ms, rend: ${tRend.toFixed(1)}ms) [calls: ${calls}, tris: ${tris}, progs: ${progCount}]`)
     }

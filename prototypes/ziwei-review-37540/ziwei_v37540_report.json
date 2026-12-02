@@ -1,0 +1,91 @@
+{
+  "version": "VER 3.75.40",
+  "date": "2026-11-28T01:47:23.812Z",
+  "environment": "Playwright Headless Chrome (Simulated Desktop & Mobile Viewports)",
+  "p0ExplicitInput": {
+    "initialFields": {
+      "date": "",
+      "gender": "",
+      "time": "",
+      "country": "",
+      "city": "",
+      "chartRendered": false
+    },
+    "emptySubmitCheck": {
+      "errorText": "⚠️ 請輸入出生日期（國曆）。",
+      "focusedName": "date",
+      "chartRendered": false
+    },
+    "demoFillCheck": {
+      "demoBannerVisible": true,
+      "demoBannerText": "⚠️ 目前為示範資料（非個人資料）：此處帶入的是虛構示範生日，僅供預覽排盤介面。請修改為您本人的出生資料後再排盤。",
+      "date": "2000-08-16",
+      "gender": "female"
+    }
+  },
+  "p1ViewsAndParity": {
+    "ringViewCellCount": 12,
+    "ringBranches": [
+      "巳",
+      "午",
+      "未",
+      "申",
+      "酉",
+      "戌",
+      "亥",
+      "子",
+      "丑",
+      "寅",
+      "卯",
+      "辰"
+    ],
+    "centerPresent": true,
+    "lifePalaceBranch": "午",
+    "lifeMajorStars": "紫微",
+    "lifeHasTextTag": true,
+    "bodyPalaceName": "官祿",
+    "bodyHasTextTag": true,
+    "cardViewCellCount": 12,
+    "viewsMatch": true,
+    "timeUnknownWarning": "⚠️ 你標示出生時間不確定：本盤暫以早子時作為技術參考，命宮、身宮與星曜位置可能不同，請勿作精準判讀。"
+  },
+  "p1SavedChartsCrud": {
+    "savedBeforeDelete": 2,
+    "savedAfterSingleDelete": 1,
+    "loadedAlias": "測試紀錄甲",
+    "loadedDate": "2000-08-16",
+    "clearedAllToNull": true
+  },
+  "tabPersistenceAndClose": {
+    "hdFormVisible": true,
+    "ziweiChartPersistedAfterTabSwitch": true,
+    "closedCleanly": true
+  },
+  "mobile390": {
+    "m390RingCheck": {
+      "docOverflow": false,
+      "wrapOverflow": false,
+      "ringScrollable": true,
+      "cellCount": 12
+    },
+    "m390CardCheck": {
+      "docOverflow": false,
+      "wrapOverflow": false,
+      "cellCount": 12
+    }
+  },
+  "mobile360": {
+    "docOverflow": false,
+    "wrapOverflow": false,
+    "cellCount": 12
+  },
+  "screenshots": [
+    "D:\\Tianxin-temple\\prototypes\\ziwei-review-37540\\ziwei_v37540_desktop_input.png",
+    "D:\\Tianxin-temple\\prototypes\\ziwei-review-37540\\ziwei_v37540_desktop_ring_view.png",
+    "D:\\Tianxin-temple\\prototypes\\ziwei-review-37540\\ziwei_v37540_desktop_card_view.png",
+    "D:\\Tianxin-temple\\prototypes\\ziwei-review-37540\\ziwei_v37540_desktop_saved_manager.png",
+    "D:\\Tianxin-temple\\prototypes\\ziwei-review-37540\\ziwei_v37540_mobile390_input.png",
+    "D:\\Tianxin-temple\\prototypes\\ziwei-review-37540\\ziwei_v37540_mobile390_ring_view.png",
+    "D:\\Tianxin-temple\\prototypes\\ziwei-review-37540\\ziwei_v37540_mobile390_card_view.png"
+  ]
+}

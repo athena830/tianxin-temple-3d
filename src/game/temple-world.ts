@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { Chibi } from './chibi'
 import { RAPIER, type Physics } from '../engine/physics'
 import type { Quality } from '../engine/save'
@@ -10,11 +11,13 @@ import { TempleRoof3D } from './temple-roof-3d'
 import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { GameTelemetry } from '../engine/telemetry'
 
+const guanyinModelUrl = new URL('../../assets/guanyin-statue.glb', import.meta.url).href
+
 export const DRAGON_GUANYIN_POS = new THREE.Vector3(-68.0, 0.545, 31.0)
 
 export type ShrinePointId =
   | 'incense' | 'prayer' | 'offerings' | 'daily-lot' | 'chess'
-  | 'lamps' | 'woodfish' | 'bell' | 'wishing-pool' | 'prayer-wall' | 'records' | 'tiangong'
+  | 'lamps' | 'bell' | 'wishing-pool' | 'prayer-wall' | 'records' | 'tiangong'
   | 'drum' | 'yuhuang' | 'gold-furnace' | 'guanyin-dragon' | 'cushion' | 'sky-lantern' | 'market-portal'
   | 'unicorn-portal'
 
@@ -269,10 +272,8 @@ const pointSpecs: Omit<ShrinePoint, 'position'>[] = [
   { id: 'incense', title: '上香祈福', subtitle: '於香爐前敬香祈願', radius: 1.8 },
   { id: 'prayer', title: '大殿外廣場・祈願牆', subtitle: '書寫心願，祈求平安吉祥', radius: 3.4 },
   { id: 'offerings', title: '虛擬供奉', subtitle: '供花、供果、供茶', radius: 3.0 },
-  { id: 'daily-lot', title: '每日抽籤', subtitle: '靜心抽取今日籤詩', radius: 3.0 },
   { id: 'chess', title: '天心仙姑問事亭', subtitle: '象棋卜卦・問事服務', radius: 2.6 },
   { id: 'lamps', title: '祈福燈區', subtitle: '點平安燈、財神燈、文昌燈', radius: 3.2 },
-  { id: 'woodfish', title: '木魚', subtitle: '敲擊木魚，收攝心念', radius: 2.5 },
   { id: 'bell', title: '祈福鐘', subtitle: '鳴鐘祈願，祝福相隨', radius: 2.8 },
   { id: 'wishing-pool', title: '前庭東側・蓮花許願池', subtitle: '投入一枚祈福銅錢', radius: 4.8 },
   { id: 'prayer-wall', title: '大殿外廣場・祈願牆', subtitle: '閱讀祝願，寫下心願', radius: 3.4 },
@@ -282,12 +283,12 @@ const pointSpecs: Omit<ShrinePoint, 'position'>[] = [
   { id: 'gold-furnace', title: '八角金亭', subtitle: '化金祈福，添香油聚善緣', radius: 3.0 },
   { id: 'guanyin-dragon', title: '參拜昇龍觀音', subtitle: '仰望五層樓高乘龍觀音金身', radius: 4.8 },
   { id: 'sky-lantern', title: '天燈祈福', subtitle: '於天心仙姑旁點燃祈福天燈', radius: 2.4 },
-  { id: 'market-portal', title: '踏入靈光時空門', subtitle: '前往天心靈光市集（建構中）', radius: 2.8 },
-  { id: 'unicorn-portal', title: '踏入獨角獸時空門', subtitle: '前往月光森林・獨角獸心安宮（建構中）', radius: 2.8 },
+  { id: 'market-portal', title: '踏入靈光時空門', subtitle: '前往天心靈光市集', radius: 2.8 },
+  { id: 'unicorn-portal', title: '踏入獨角獸時空門', subtitle: '前往月光森林・獨角獸心安宮', radius: 2.8 },
 ]
 const pointPositions: [number, number][] = [
-  [0, 6.39], [COURTYARD_PRAYER_WALL_POS.x, COURTYARD_PRAYER_WALL_POS.z + 1.4], [-2.25, -2.2], [-9.2, 1.2], [PAVILION.x + 1.6, PAVILION.z],
-  [12.5, 2.2], [8.5, -6.2], [12.4, -5.6], [LOTUS_POND.x - 5.8, LOTUS_POND.z], [COURTYARD_PRAYER_WALL_POS.x, COURTYARD_PRAYER_WALL_POS.z + 1.4], [15, 0.2],
+  [0, 6.39], [COURTYARD_PRAYER_WALL_POS.x, COURTYARD_PRAYER_WALL_POS.z + 1.4], [-2.25, -2.2], [PAVILION.x + 2.2, PAVILION.z],
+  [12.5, 2.2], [12.4, -5.6], [LOTUS_POND.x - 5.8, LOTUS_POND.z], [COURTYARD_PRAYER_WALL_POS.x, COURTYARD_PRAYER_WALL_POS.z + 1.4], [15, 0.2],
   [-12.4, -5.6], [0, -23.5], [GOLD_FURNACE.x + 3.2, GOLD_FURNACE.z],
   [DRAGON_GUANYIN_POS.x + 4.8, DRAGON_GUANYIN_POS.z],
   [-12.5, 23.5],
@@ -297,8 +298,8 @@ const pointPositions: [number, number][] = [
 
 /** Object each station faces, used to orient visitors who use the quick guide. */
 export const POINT_TARGETS: [number, number][] = [
-  [0, 6.39], [COURTYARD_PRAYER_WALL_POS.x, COURTYARD_PRAYER_WALL_POS.z], [-2.25, -4.55], [-12, 1.2], [PAVILION.x, PAVILION.z],
-  [12.5, -1.6], [8.5, -8.5], [15.2, -8], [LOTUS_POND.x, LOTUS_POND.z], [COURTYARD_PRAYER_WALL_POS.x, COURTYARD_PRAYER_WALL_POS.z], [17.2, 0.2],
+  [0, 6.39], [COURTYARD_PRAYER_WALL_POS.x, COURTYARD_PRAYER_WALL_POS.z], [-2.25, -4.55], [PAVILION.x, PAVILION.z],
+  [12.5, -1.6], [15.2, -8], [LOTUS_POND.x, LOTUS_POND.z], [COURTYARD_PRAYER_WALL_POS.x, COURTYARD_PRAYER_WALL_POS.z], [17.2, 0.2],
   [-15.2, -8.0], [0, -30.2], [GOLD_FURNACE.x, GOLD_FURNACE.z],
   [DRAGON_GUANYIN_POS.x, DRAGON_GUANYIN_POS.z],
   [-12.5, 23.5],
@@ -417,9 +418,8 @@ export class TempleWorld {
   private outdoorUrnCollider: RAPIER.Collider | null = null
   private readonly bell = new THREE.Group()
   private readonly drum = new THREE.Group()
-  private readonly woodfish = new THREE.Group()
   private readonly avatarStand = new THREE.Group()
-  private readonly chibi = new Chibi()
+  readonly chibi = new Chibi()
   private readonly guideArrow: THREE.Mesh
   private readonly guideBeacon: THREE.Mesh
   private readonly incenseGlow: THREE.PointLight
@@ -459,7 +459,6 @@ export class TempleWorld {
   private isSkyTransitioning = false
   private bellImpulse = 0
   private drumImpulse = 0
-  private woodfishImpulse = 0
   private readonly lamps: { id: LampId; position: THREE.Vector3 }[] = [
     { id: 'peace', position: new THREE.Vector3(10, 0, -1.6) },
     { id: 'wealth', position: new THREE.Vector3(12.5, 0, -1.6) },
@@ -524,7 +523,6 @@ export class TempleWorld {
   private rearLightsActive: boolean | null = null
   private mainHallLightsActive: boolean | null = null
   private sanctuaryLightsActive: boolean | null = null
-  private rearHallGroupActive: boolean | null = null
 
   registerOccluder(obj: THREE.Object3D): void {
     this.occluderCandidates.push(obj)
@@ -534,7 +532,7 @@ export class TempleWorld {
     return this.occluderCandidates
   }
 
-  constructor(private readonly physics: Physics, renderer?: THREE.WebGLRenderer, public telemetry?: GameTelemetry) {
+  constructor(private readonly physics: Physics, renderer?: THREE.WebGLRenderer | { isWebGPURenderer?: boolean }, public telemetry?: GameTelemetry) {
     // Elegant warm celestial sky & gentle horizon fog (澄澈淡碧與暖金宮闕天空色調)
     this.scene.background = new THREE.Color('#98b8cb')
     this.scene.fog = new THREE.Fog('#bfd4df', 65, 175)
@@ -597,6 +595,7 @@ export class TempleWorld {
     this.npcs = new NpcManager(this.scene)
     this.npcs.onSpeak = (speaker, text) => this.onNpcDialogue?.(speaker, text)
     this.avatarStand.add(this.chibi.root)
+    this.chibi.enableStarCloakMessenger()
     this.scene.add(this.avatarStand)
     this.placeAvatarAtStand()
     const arrowShape = new THREE.Shape()
@@ -1608,38 +1607,38 @@ export class TempleWorld {
     rear.add(rearCenterLight)
     this.rearHallLights.push(rearCenterLight)
 
-    // Flanking imperial column lanterns (後殿金柱原神璃月祥雲托架護持宮燈群)
+    // Flanking imperial column lanterns (後殿金柱原神璃月祥雲托架護持宮燈群，貼齊實際金柱 x = ±10.2, z = [2.2, -3.2])
     for (const side of [-1, 1]) {
-      for (const z of [1.5, -4.5]) {
+      for (const z of [2.2, -3.2]) {
         const sconce = new THREE.Group()
-        sconce.position.set(side * 7.5, 4.2, z)
-        // 祥雲托架金臂
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.08, 0.08), gold)
-        arm.position.x = -side * 0.22
+        sconce.position.set(side * 9.75, 4.2, z)
+        // 祥雲托架金臂（內端深入金柱表面，消除懸空）
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.08, 0.08), gold)
+        arm.position.x = -side * 0.14
         // 托架宮燈本體
         const sconceCap = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.22, 0.1, 6), gold)
-        sconceCap.position.set(-side * 0.42, 0.18, 0)
+        sconceCap.position.set(-side * 0.36, 0.18, 0)
         const sconceMat = makeMat('#e2442e', 0.4)
         sconceMat.emissive.set('#ff7830')
         sconceMat.emissiveIntensity = 0.85
         const sconceBody = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.36, 6), sconceMat)
-        sconceBody.position.set(-side * 0.42, 0, 0)
+        sconceBody.position.set(-side * 0.36, 0, 0)
         const sconceBase = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.1, 0.08, 6), gold)
-        sconceBase.position.set(-side * 0.42, -0.21, 0)
+        sconceBase.position.set(-side * 0.36, -0.21, 0)
         const sconceTassel = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.28, 5), makeMat('#d03628', 0.7))
-        sconceTassel.position.set(-side * 0.42, -0.38, 0)
+        sconceTassel.position.set(-side * 0.36, -0.38, 0)
         sconceTassel.rotation.x = Math.PI
         sconce.add(arm, sconceCap, sconceBody, sconceBase, sconceTassel)
         rear.add(sconce)
       }
 
       const colGlow = new THREE.PointLight('#ffca75', 1.8, 18, 1.5)
-      colGlow.position.set(side * 7.5, 4.2, 1.5)
+      colGlow.position.set(side * 9.39, 4.2, 2.2)
       rear.add(colGlow)
       this.rearHallLights.push(colGlow)
 
       const throneColGlow = new THREE.PointLight('#ffd280', 1.8, 18, 1.5)
-      throneColGlow.position.set(side * 7.5, 4.2, -4.5)
+      throneColGlow.position.set(side * 9.39, 4.2, -3.2)
       rear.add(throneColGlow)
       this.rearHallLights.push(throneColGlow)
     }
@@ -1968,43 +1967,6 @@ export class TempleWorld {
       this.scene.add(label)
     })
 
-    // Daily fortune lot box and numbered sticks.
-    const lotTable = new THREE.Group()
-    lotTable.position.set(-12, 0, 1.2)
-    const box = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.8, 1.5), red)
-    box.position.y = 1.05
-    const boxTop = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.2, 1.8), gold)
-    boxTop.position.y = 2.0
-    lotTable.add(box, boxTop)
-    const opening = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.08, 0.16), makeMat('#241c18'))
-    opening.position.set(0, 2.12, 0)
-    lotTable.add(opening)
-    for (let i = -2; i <= 2; i += 1) {
-      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.1 + Math.abs(i) * 0.06, 5), makeMat('#d0b277'))
-      stick.position.set(i * 0.19, 2.45 + Math.abs(i) * 0.03, 0)
-      stick.rotation.z = i * 0.04
-      lotTable.add(stick)
-    }
-    this.scene.add(lotTable)
-    this.physics.addStaticBox(new THREE.Vector3(-12, 1.05, 1.2), new THREE.Vector3(1.55, 2, 1.55))
-
-    // Wooden fish on a small stand.
-    const fishStand = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.42, 1.35), wood)
-    fishStand.position.set(8.5, 0.52, -8.5)
-    this.scene.add(fishStand)
-    const fish = new THREE.Mesh(new THREE.SphereGeometry(0.72, 18, 12), makeMat('#7a3a28', 0.48))
-    fish.scale.set(1.35, 0.72, 0.62)
-    fish.position.set(8.5, 1.18, -8.5)
-    this.woodfish.add(fish)
-    const fishEye = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), gold)
-    fishEye.position.set(7.93, 1.3, -8.92)
-    this.woodfish.add(fishEye)
-    this.scene.add(this.woodfish)
-    const mallet = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.72, 8), makeMat('#b9996b'))
-    mallet.position.set(9.2, 1.32, -8.5)
-    mallet.rotation.z = -0.6
-    this.woodfish.add(mallet)
-
     // Bell pavilion.
     const bellBase = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.4, 2.4), makeMat('#a58d69'))
     bellBase.position.set(15.2, 0.2, -8)
@@ -2044,7 +2006,6 @@ export class TempleWorld {
     recordFace.rotation.y = -Math.PI / 2
     this.scene.add(recordFace)
 
-    this.physics.addStaticBox(new THREE.Vector3(8.5, 0.5, -8.5), new THREE.Vector3(1.8, 1, 1.35))
     const bellBoxCollider = this.physics.addStaticBox(new THREE.Vector3(15.2, 0.6, -8), new THREE.Vector3(2.4, 1.2, 2.2))
     this.sideColliders.push({ collider: bellBoxCollider, origX: 15.2, y: 0.6, z: -8, isLeft: false })
     this.physics.addStaticBox(new THREE.Vector3(17.2, 0.9, 0.2), new THREE.Vector3(0.4, 1.7, 2.2))
@@ -2322,7 +2283,7 @@ export class TempleWorld {
   private addMarkers(): void {
     const colors: Record<ShrinePointId, string> = {
       incense: '#e8bb71', prayer: '#e8bb71', offerings: '#d8a45e', 'daily-lot': '#d8a45e', chess: '#a9c2a9',
-      lamps: '#edba61', woodfish: '#d68c63', bell: '#e8c77d', 'wishing-pool': '#a8d2c6', 'prayer-wall': '#e8c77d',
+      lamps: '#edba61', bell: '#e8c77d', 'wishing-pool': '#a8d2c6', 'prayer-wall': '#e8c77d',
       records: '#e8c77d', tiangong: '#f0c070', drum: '#d68c63', yuhuang: '#f5d77f', 'gold-furnace': '#e27b4e',
       'guanyin-dragon': '#ffea70', cushion: '#e5b968', 'sky-lantern': '#ff9b3d', 'market-portal': '#7fb7ad',
       'unicorn-portal': '#c084fc',
@@ -3290,15 +3251,80 @@ export class TempleWorld {
       root.add(bead)
     }
 
-    // The centre niche has an additional carved panel, so the primary portrait
-    // needs a slightly forward layer to remain visible above that panel.
-    this.replaceDeityWithPortrait(root, './assets/guanyin-golden-v2.png', 2.42, 3.62, 1.78, -0.1)
-
-    const statueGlow = new THREE.PointLight('#ffe5a8', 0.85, 8, 1.8)
-    statueGlow.position.set(0, 2.0, 0.75)
+    const statueGlow = new THREE.PointLight('#ffe5a8', 1.45, 9, 1.5)
+    statueGlow.position.set(0, 2.2, 1.1)
     root.add(statueGlow)
 
+    this.loadMainGuanyin3D(root, statueGlow)
+
     return root
+  }
+
+  /** 將大殿主祀觀世音菩薩置換為 3D 立體模型（guanyin-statue.glb），載入前先保留備援。 */
+  private loadMainGuanyin3D(root: THREE.Group, statueGlow: THREE.PointLight): void {
+    new GLTFLoader().load(
+      guanyinModelUrl,
+      gltf => {
+        const model = gltf.scene
+        const rawBounds = new THREE.Box3().setFromObject(model)
+        const rawSize = rawBounds.getSize(new THREE.Vector3())
+        if (!Number.isFinite(rawSize.y) || rawSize.y <= 0.01) {
+          console.warn('大殿觀音 3D 模型尺寸無效，退回平面金身。')
+          this.replaceDeityWithPortrait(root, './assets/guanyin-golden-v2.png', 2.42, 3.62, 1.78, -0.1)
+          return
+        }
+
+        const targetHeight = 2.85
+        model.scale.setScalar(targetHeight / rawSize.y)
+        const scaledBounds = new THREE.Box3().setFromObject(model)
+        const center = scaledBounds.getCenter(new THREE.Vector3())
+        model.position.set(-center.x, -scaledBounds.min.y, -center.z)
+        model.name = 'main-guanyin-3d'
+
+        model.traverse(obj => {
+          if (!(obj instanceof THREE.Mesh)) return
+          obj.castShadow = true
+          obj.receiveShadow = true
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
+          for (const m of mats) {
+            if (m instanceof THREE.MeshStandardMaterial) {
+              m.metalness = Math.min(m.metalness, 0.3)
+              m.roughness = Math.max(m.roughness, 0.45)
+              m.side = THREE.DoubleSide
+            } else if (m) {
+              m.side = THREE.DoubleSide
+            }
+          }
+        })
+
+        // 隱藏程序化泥塑幾何體，保留聖光點光源
+        root.traverse(child => {
+          if (child !== root && child !== statueGlow) {
+            child.visible = false
+          }
+        })
+
+        statueGlow.color.set('#fff0c4')
+        statueGlow.intensity = 2.0
+        statueGlow.distance = 10
+        statueGlow.position.set(0, 2.3, 1.65)
+
+        const holder = new THREE.Group()
+        holder.name = 'main-guanyin-3d-holder'
+        // Model's authored front faces +X; rotate -90 deg so Guanyin faces +Z (the hall & worshippers).
+        holder.rotation.y = -Math.PI / 2
+        // Keep the 3D statue clear of the carved centre-niche back panel behind it.
+        holder.position.z = 0.38
+        holder.add(model)
+        root.add(holder)
+        this.guanyinModelPlaced = true
+      },
+      undefined,
+      err => {
+        console.warn('大殿觀音 3D 模型載入失敗，退回平面金身。', err)
+        this.replaceDeityWithPortrait(root, './assets/guanyin-golden-v2.png', 2.42, 3.62, 1.78, -0.1)
+      },
+    )
   }
 
   /**
@@ -4726,7 +4752,6 @@ export class TempleWorld {
       const id = action.slice(6) as OfferingId
       this.addOffering(id, offeringCounts?.[id] ?? 1)
     }
-    if (action === 'woodfish') this.woodfishImpulse = 0.2
     if (action === 'bell') this.bellImpulse = 0.23
     if (action === 'drum') this.drumImpulse = 0.35
     if (action === 'coin') this.tossWishCoin(options?.playerPos, options?.onSplash)
@@ -4737,6 +4762,10 @@ export class TempleWorld {
     if (action === 'guanyin-dragon') {
       if (this.dragonGuanyinUrnPos) this.spawnSmoke(this.dragonGuanyinUrnPos.clone())
     }
+  }
+
+  getGpuComputeNodes(dt: number): unknown[] {
+    return this.courtyard ? this.courtyard.getGpuComputeNodes(dt) : []
   }
 
   update(dt: number, time: number, playerPosition: THREE.Vector3, activePoint: ShrinePointId | null, camera?: THREE.Camera): void {
@@ -4751,24 +4780,24 @@ export class TempleWorld {
     }
 
     const insideRear = playerPosition.z < -16.5 && playerPosition.z > -33.5 && Math.abs(playerPosition.x) < 12.0
-    // 後殿建築群遲滯範圍：靠近 z < 14 開啟，離開 z > 16 關閉，避免邊界閃爍
-    const shouldNearRear = playerPosition.z < 14.0 ? true : (playerPosition.z > 16.0 ? false : (this.rearHallGroupActive ?? false))
-    if (this.rearHallGroup && this.rearHallGroupActive !== shouldNearRear) {
-      this.rearHallGroup.visible = shouldNearRear
-      this.rearHallGroupActive = shouldNearRear
+    // 維持後殿群組與點光始終可見（僅切換 intensity），避免於 z = 14 / z = 8 觸發 WebGL 同步著色器重編譯造成十數秒卡頓
+    if (this.rearHallGroup && !this.rearHallGroup.visible) {
+      this.rearHallGroup.visible = true
     }
-    const rearRoofVis = shouldNearRear && !insideRear
+    const rearRoofVis = !insideRear
     if (this.rearRoof.visible !== rearRoofVis) {
       this.rearRoof.visible = rearRoofVis
     }
 
-    // 1. 後殿點光（遲滯範圍：進入 z < 8.0 開啟，離開 z > 12.0 關閉）
+    // 1. 後殿點光（遲滯範圍：進入 z < 8.0 開啟，離開 z > 12.0 關閉；僅調 intensity 維持 visible = true）
     const shouldRearActive = playerPosition.z < 8.0 ? true : (playerPosition.z > 12.0 ? false : (this.rearLightsActive ?? false))
     if (this.rearLightsActive !== shouldRearActive) {
       this.rearLightsActive = shouldRearActive
       this.telemetry?.markTag('zone_light')
       for (const light of this.rearHallLights) {
-        light.visible = shouldRearActive
+        if (light.userData.origIntensity === undefined) light.userData.origIntensity = light.intensity || 1.0
+        light.visible = true
+        light.intensity = shouldRearActive ? light.userData.origIntensity : 0
       }
     }
 
@@ -4978,10 +5007,8 @@ export class TempleWorld {
       c.mesh.position.x = c.x
       c.mesh.position.y = c.y + Math.sin(time * 0.35 + c.z) * 0.35
     }
-    this.woodfishImpulse = THREE.MathUtils.damp(this.woodfishImpulse, 0, 11, dt)
     this.bellImpulse = THREE.MathUtils.damp(this.bellImpulse, 0, 5.5, dt)
     this.drumImpulse = THREE.MathUtils.damp(this.drumImpulse, 0, 7.5, dt)
-    this.woodfish.rotation.x = Math.sin(this.woodfishImpulse * 7) * this.woodfishImpulse
     this.bell.rotation.z = Math.sin(this.bellImpulse * 10) * this.bellImpulse
     const drumScale = 1 + Math.sin(this.drumImpulse * 22) * this.drumImpulse * 0.22
     this.drum.scale.set(drumScale, drumScale, 1)

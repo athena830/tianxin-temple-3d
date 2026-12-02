@@ -1,0 +1,22 @@
+import { chromium } from 'playwright'
+const browser = await chromium.launch({channel:'msedge',headless:true})
+try {
+  const page=await browser.newPage({viewport:{width:1200,height:900},reducedMotion:'no-preference'})
+  await page.goto('http://127.0.0.1:5233/?owner=1',{waitUntil:'domcontentloaded',timeout:90000})
+  await page.locator('[data-act=begin]').click({timeout:90000})
+  await page.locator('[data-act=enter]').click()
+  await page.waitForFunction(()=>!!window.__game?.ui,null,{timeout:60000})
+  await page.evaluate(()=>window.__game.ui.openMarketPanel('card-house'))
+  await page.locator('[data-act=card-draw-spread]').waitFor({state:'visible'})
+  const pos=()=>page.locator('.card-house-orbit').evaluate(el=>({transform:getComputedStyle(el).transform,duration:getComputedStyle(el).animationDuration,stage:el.closest('.card-house-orb-stage').className,rect:el.getBoundingClientRect().toJSON()}))
+  const before=await pos()
+  await page.locator('[data-act=card-draw-spread]').click()
+  await page.waitForTimeout(250)
+  const draw1=await pos()
+  await page.screenshot({path:'prototypes/card_animation_37536_during.png'})
+  await page.waitForTimeout(350)
+  const draw2=await pos()
+  await page.waitForTimeout(1500)
+  const after=await pos()
+  console.log(JSON.stringify({version:await page.locator('#app-version').first().textContent(),reducedMotion:await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches),before,draw1,draw2,after},null,2))
+} finally {await browser.close()}

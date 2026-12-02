@@ -88,7 +88,10 @@ export default defineConfig(({ mode }) => {
     ],
     server: {
       host: env.HOST ?? '127.0.0.1', port, strictPort: true,
-      allowedHosts: ['.manuspre.computer', '.manus.computer', '.manus-asia.computer', '.manuscomputer.ai', '.manusvm.computer', 'localhost', '127.0.0.1'],
+      allowedHosts: true,
+    },
+    preview: {
+      allowedHosts: true,
     },
     build: {
       target: 'es2022',

@@ -1,0 +1,36 @@
+{
+  "errors": [],
+  "views": [
+    "prototypes/fairy_glb_review/position-front.png",
+    "prototypes/fairy_glb_review/position-left45.png",
+    "prototypes/fairy_glb_review/position-side.png"
+  ],
+  "model": {
+    "loadMs": 331.59999999403954,
+    "meshes": 1,
+    "triangles": 4866
+  },
+  "geometry": {
+    "modelMin": [
+      -13.706115459882582,
+      0.2799999999999999,
+      29.632534246575343
+    ],
+    "modelMax": [
+      -12.993884540117417,
+      1.73,
+      30.367465753424657
+    ],
+    "boardMin": [
+      -12.5,
+      0.8800000004470349,
+      29.44999998807907
+    ],
+    "boardMax": [
+      -11.5,
+      0.9199999995529652,
+      30.55000001192093
+    ],
+    "boardPresent": true
+  }
+}

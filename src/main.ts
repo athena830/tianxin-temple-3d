@@ -5,6 +5,7 @@ import { Input } from './engine/input'
 import { GameLoop } from './engine/loop'
 import { initPhysics } from './engine/physics'
 import { SAVE_KEY, SaveStore } from './engine/save'
+import { AVATAR_FORM_OPTIONS, type AvatarForm } from './game/chibi'
 import { TempleStore, type LampId, type OfferingId } from './game/temple-data'
 import { TempleGame } from './game/temple-game'
 import { MarketGame } from './game/market-game'
@@ -47,13 +48,9 @@ async function boot(): Promise<void> {
   let interactBlockedUntil = 0
   const reopen = (id: ShrinePointId, msg: string) => ui.open(id, msg)
   const tryEnterMarket = () => {
-    if (ui.isOwnerPreviewActive()) {
-      if (!sceneManager || sceneManager.world === 'market') return
-      audio.unlock()
-      void sceneManager.enterMarket()
-    } else {
-      ui.showUnderConstruction('天心靈光市集')
-    }
+    if (!sceneManager || sceneManager.world === 'market') return
+    audio.unlock()
+    void sceneManager.enterMarket()
   }
   const ui = new TempleUi(store, {
     begin: () => {
@@ -103,6 +100,19 @@ async function boot(): Promise<void> {
       ui.toast('正在自動前往目的地（按方向鍵或點 × 可取消）')
     },
     enterMarket: tryEnterMarket,
+    setAvatarForm: (form: AvatarForm) => {
+      if (game?.world.chibi) game.world.chibi.setAvatarForm(form, true)
+      if (activeMarketGame?.world.chibi) activeMarketGame.world.chibi.setAvatarForm(form, true)
+      audio.play('chime')
+      const meta = AVATAR_FORM_OPTIONS.find(o => o.id === form)
+      ui.toast(
+        form === 'fortune_spirit_dog'
+          ? `金色星塵閃耀！已切換為「${meta?.label ?? '招福靈犬'}」・點擊角色或按 E 可雙爪合十拜拜`
+          : `金色星塵閃耀！已切換為「${meta?.label ?? form}」・點擊角色或按 E 可互動敬拜`,
+        3200,
+      )
+      return form
+    },
     explore: startExplore,
     exitExplore,
     cancelGuide: () => game?.setGuide(null),
@@ -155,7 +165,6 @@ async function boot(): Promise<void> {
         w.perform('lottery'); audio.play(fresh ? 'chime' : 'ui')
         reopen('daily-lot', fresh ? `求得第 ${lot.number} 籤。` : '今日已求過籤。')
       } else if (action === 'chess') { w.perform('chess'); audio.play('chime') }
-      else if (action === 'woodfish') { store.tapWoodfish(); w.perform('woodfish'); audio.play('woodfish'); ui.toast('叩——心念安定') }
       else if (action === 'bell') { store.ringBell(); w.perform('bell'); audio.play('bell'); ui.toast('鐘聲悠遠，祝福遠播') }
       else if (action === 'coin') {
         if (game.worshipping) return
@@ -202,6 +211,7 @@ async function boot(): Promise<void> {
   audio.onTrackChange = (track, title, reason) => ui.onMusicTrackTransition(track, title, reason)
   audio.onMusicStateChange = (playing, count) => ui.setMusicState(playing, count)
   ;(window as any).__templeAudio__ = audio
+  ;(window as any).__templeUi = ui
 
   let loaded = 0
   const track = <T>(p: Promise<T>): Promise<T> => p.then(v => (ui.setBootProgress(0.1 + (++loaded / 3) * 0.6), v))
@@ -212,6 +222,7 @@ async function boot(): Promise<void> {
   ])
   if (firstRun) save.update({ quality: suggestQuality() })
   const renderer = new Renderer(canvas, save.data.quality)
+  await renderer.init()
   const g = new TempleGame(renderer, input, audio)
   game = g
   g.reducedMotion = save.data.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -220,10 +231,10 @@ async function boot(): Promise<void> {
   assets.onProgress(p => ui.setBootProgress(0.7 + p * 0.2))
   await g.loadModels(assets)
   ui.setBootProgress(0.9)
-  // Precompile WebGL shader pipelines while still in boot screen, completely eliminating
-  // the 1-2 second frame freeze when entering the 3D scene!
+  // Precompile WebGPU shader pipelines while still in boot screen, eliminating
+  // the initial frame hitch when entering the 3D scene!
   try {
-    renderer.gl.compile(g.world.scene, g.camera)
+    await renderer.compileAsync(g.world.scene, g.camera)
   } catch (err) {
     console.warn('Shader precompile:', err)
   }
@@ -402,7 +413,7 @@ async function boot(): Promise<void> {
     renderer,
     input,
     audio,
-    canEnterMarket: () => ui.isOwnerPreviewActive(),
+    canEnterMarket: () => true,
     createTemple: async () => {
       const next = new TempleGame(renderer, input, audio)
       configureTemple(next)

@@ -1,0 +1,62 @@
+{
+  "objects": 1,
+  "triangles": 4866,
+  "materials": [
+    "tripo_material_5317620f-1f3c-484f-af66-312c07927436"
+  ],
+  "images": [
+    {
+      "name": "Color_5317620f-1f3c-484f-af66-312c07927436",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true
+    },
+    {
+      "name": "NormalGL_5317620f-1f3c-484f-af66-312c07927436",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true
+    },
+    {
+      "name": "ORM_5317620f-1f3c-484f-af66-312c07927436",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true
+    },
+    {
+      "name": "Render Result",
+      "size": [
+        0,
+        0
+      ],
+      "packed": false
+    },
+    {
+      "name": "Viewer Node",
+      "size": [
+        256,
+        256
+      ],
+      "packed": false
+    }
+  ],
+  "armatures": 0,
+  "dimensions": [
+    0.490234375,
+    0.505859375,
+    0.998046875
+  ],
+  "meshes": [
+    {
+      "name": "tripo_node_5317620f-1f3c-484f-af66-312c07927436",
+      "vertices": 3355,
+      "polygons": 4866
+    }
+  ]
+}
