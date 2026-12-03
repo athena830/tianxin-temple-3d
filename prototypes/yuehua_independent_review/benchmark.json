@@ -1,0 +1,90 @@
+{
+  "desktop_glb": {
+    "mode": "glb",
+    "loadMs": 77.19999998807907,
+    "meshes": 181,
+    "triangles": 377024,
+    "backend": "WebGPU",
+    "box": {
+      "x": 2.0164530277252197,
+      "y": 3.075974464416504,
+      "z": 1.3756543397903442
+    },
+    "errors": [],
+    "frameCount": 323,
+    "meanFrameMs": 4.680495354597783,
+    "p95FrameMs": 6.599999964237213,
+    "info": {
+      "calls": 646,
+      "triangles": 400065
+    },
+    "done": true,
+    "pageErrors": []
+  },
+  "desktop_current": {
+    "mode": "current",
+    "loadMs": 32.30000001192093,
+    "meshes": 68,
+    "triangles": 20558,
+    "backend": "WebGPU",
+    "box": {
+      "x": 1.4805382299852345,
+      "y": 1.991945890218984,
+      "z": 1.533068517732112
+    },
+    "errors": [],
+    "frameCount": 147,
+    "meanFrameMs": 5.297278908645215,
+    "p95FrameMs": 7.100000023841858,
+    "info": {
+      "calls": 294,
+      "triangles": 20957
+    },
+    "done": true,
+    "pageErrors": []
+  },
+  "mobile_glb": {
+    "mode": "glb",
+    "loadMs": 106.30000001192093,
+    "meshes": 181,
+    "triangles": 377024,
+    "backend": "WebGPU",
+    "box": {
+      "x": 2.0164530277252197,
+      "y": 3.075974464416504,
+      "z": 1.3756543397903442
+    },
+    "errors": [],
+    "frameCount": 288,
+    "meanFrameMs": 3.552083333126373,
+    "p95FrameMs": 4.199999988079071,
+    "info": {
+      "calls": 576,
+      "triangles": 400065
+    },
+    "done": true,
+    "pageErrors": []
+  },
+  "mobile_current": {
+    "mode": "current",
+    "loadMs": 36.89999997615814,
+    "meshes": 68,
+    "triangles": 20558,
+    "backend": "WebGPU",
+    "box": {
+      "x": 1.4805382299852345,
+      "y": 1.991945890218984,
+      "z": 1.533068517732112
+    },
+    "errors": [],
+    "frameCount": 286,
+    "meanFrameMs": 3.8398601381511956,
+    "p95FrameMs": 4.400000035762787,
+    "info": {
+      "calls": 572,
+      "triangles": 20957
+    },
+    "done": true,
+    "pageErrors": []
+  }
+}

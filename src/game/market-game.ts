@@ -430,7 +430,12 @@ export class MarketGame {
       this.cameraTarget.z + Math.cos(this.azimuth) * horiz,
     )
     this.camera.lookAt(this.cameraTarget)
-    this.world.update(frameSeconds, this.lastMoveSpeed, this.lastFacingYaw)
+    this.world.update(frameSeconds, this.lastMoveSpeed, this.lastFacingYaw, this.camera.position)
+    for (const node of this.world.getGpuComputeNodes(frameSeconds)) {
+      this.renderer.compute(node)
+    }
+    this.renderer.gl.info.autoReset = false
+    this.renderer.gl.info.reset()
     this.renderer.render(this.world.scene, this.camera)
   }
 

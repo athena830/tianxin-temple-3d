@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { Chibi } from './chibi'
 import { RAPIER, type Physics } from '../engine/physics'
 import type { Quality } from '../engine/save'
@@ -7,6 +8,7 @@ import type { LampId, OfferingId } from './temple-data'
 import { FrontCourtyard, GOLD_FURNACE, LOTUS_POND, PAVILION, STAND } from './temple-courtyard'
 import { NpcManager } from './npc-system'
 import { TemplePbrLibrary, createTempleIblTexture } from './temple-pbr-materials'
+import { createIncenseSmokeSystem, type IncenseSmokeSystem } from './temple-incense-smoke'
 import { TempleRoof3D } from './temple-roof-3d'
 import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { GameTelemetry } from '../engine/telemetry'
@@ -157,11 +159,11 @@ export const TIME_CONFIGS: Record<TimeOfDay, TimeConfig> = {
     fogNear: 55,
     fogFar: 180,
     sunColor: '#ffcca0',
-    sunIntensity: 1.15,
+    sunIntensity: 1.35,
     sunPosition: [-35, 20, 22],
     hemiColor: '#ffd8b8',
-    hemiGroundColor: '#4a3832',
-    hemiIntensity: 0.95,
+    hemiGroundColor: '#3a2b26',
+    hemiIntensity: 0.44,
     cloudColor: '#fedbc7',
     cloudOpacity: 0.85,
     skyStops: ['#2c3b59', '#8c4840', '#d47752', '#fad794'],
@@ -178,11 +180,11 @@ export const TIME_CONFIGS: Record<TimeOfDay, TimeConfig> = {
     fogNear: 55,
     fogFar: 180,
     sunColor: '#fff0d0',
-    sunIntensity: 1.35,
+    sunIntensity: 1.55,
     sunPosition: [-18, 36, 25],
     hemiColor: '#fbf4e8',
-    hemiGroundColor: '#636b69',
-    hemiIntensity: 1.1,
+    hemiGroundColor: '#4a5250',
+    hemiIntensity: 0.52,
     cloudColor: '#fefcf8',
     cloudOpacity: 0.82,
     skyStops: ['#5a8fa8', '#86adbe', '#c1d4dc', '#ebe4d3'],
@@ -198,12 +200,12 @@ export const TIME_CONFIGS: Record<TimeOfDay, TimeConfig> = {
     fogColor: '#7d3242',
     fogNear: 55,
     fogFar: 180,
-    sunColor: '#ff7733',
-    sunIntensity: 1.1,
+    sunColor: '#ff8a4c',
+    sunIntensity: 1.35,
     sunPosition: [35, 18, 20],
     hemiColor: '#ff9966',
-    hemiGroundColor: '#3a2b30',
-    hemiIntensity: 0.95,
+    hemiGroundColor: '#2d2024',
+    hemiIntensity: 0.42,
     cloudColor: '#fca57c',
     cloudOpacity: 0.88,
     skyStops: ['#1c1c38', '#5e2348', '#a63e3d', '#e67e22'],
@@ -219,12 +221,12 @@ export const TIME_CONFIGS: Record<TimeOfDay, TimeConfig> = {
     fogColor: '#142236',
     fogNear: 70,
     fogFar: 190,
-    sunColor: '#a8c6f2',
-    sunIntensity: 0.98,
-    sunPosition: [-15, 30, -25],
-    hemiColor: '#5275a2',
-    hemiGroundColor: '#3c4d62',
-    hemiIntensity: 1.18,
+    sunColor: '#c4dcff',
+    sunIntensity: 1.48,
+    sunPosition: [-18, 28, 18],
+    hemiColor: '#4a6b96',
+    hemiGroundColor: '#1f2836',
+    hemiIntensity: 0.38,
     cloudColor: '#526585',
     cloudOpacity: 0.55,
     skyStops: ['#0a1426', '#13223a', '#1e3354', '#2c476e'],
@@ -423,6 +425,12 @@ export class TempleWorld {
   private readonly guideArrow: THREE.Mesh
   private readonly guideBeacon: THREE.Mesh
   private readonly incenseGlow: THREE.PointLight
+  /** WebGPU Compute 天公爐／大殿香爐裊裊香煙（約 1,500 顆） */
+  private incenseSmoke?: IncenseSmokeSystem
+  private readonly _smokeEmitA = new THREE.Vector3()
+  private readonly _smokeEmitB = new THREE.Vector3()
+  private ritualBoost = 0
+  private lampWaveTimer = -1
   private readonly courtyard: FrontCourtyard
   private readonly sun: THREE.DirectionalLight
   private readonly hemiLight: THREE.HemisphereLight
@@ -438,6 +446,7 @@ export class TempleWorld {
   private readonly targetSunColor = new THREE.Color('#fff0d0')
   private targetSunIntensity = 1.35
   private readonly targetSunPos = new THREE.Vector3(-18, 36, 25)
+  private readonly currentSunOffset = new THREE.Vector3(-18, 36, 25)
   private readonly targetHemiColor = new THREE.Color('#fbf4e8')
   private readonly targetHemiGroundColor = new THREE.Color('#636b69')
   private targetHemiIntensity = 1.1
@@ -550,7 +559,7 @@ export class TempleWorld {
     this.sun.position.set(-18, 34, 30)
     this.sun.target.position.set(0, 0, 12)
     const initialQuality = (renderer as any)?.quality ?? 'medium'
-    const initialMapSize = initialQuality === 'low' ? 512 : initialQuality === 'medium' ? 1024 : 2048
+    const initialMapSize = initialQuality === 'low' ? 512 : 2048
     this.shadowMapResolution = initialMapSize
     this.sun.castShadow = initialQuality !== 'low'
     this.sun.shadow.mapSize.set(initialMapSize, initialMapSize)
@@ -586,6 +595,15 @@ export class TempleWorld {
     this.addDrumTower()
     this.addSideArchitecture()
     this.addRitualProps()
+    // 批次合併主殿、後殿、左右配殿靜態同材質幾何體，大幅壓低 Draw Call 與陰影重繪開銷
+    const occluderSet = new Set<THREE.Object3D>(this.occluderCandidates)
+    if (this.roof) occluderSet.add(this.roof)
+    if (this.mainHallRoof3D?.root) occluderSet.add(this.mainHallRoof3D.root)
+    this.batchStaticGroup(this.mainHallGroup, occluderSet)
+    this.batchStaticGroup(this.rearHallGroup, occluderSet)
+    this.batchStaticGroup(this.leftSideGroup, occluderSet)
+    this.batchStaticGroup(this.rightSideGroup, occluderSet)
+    this.batchStaticGroup(this.courtyard.staticArchGroup, occluderSet)
     this.addMarketPortal()
     this.addUnicornPortal()
     this.addCourtyardPrayerWall()
@@ -610,9 +628,11 @@ export class TempleWorld {
     this.guideBeacon.geometry.translate(0, 3.5, 0)
     this.guideArrow.visible = this.guideBeacon.visible = false
     this.scene.add(this.guideArrow, this.guideBeacon)
-    this.incenseGlow = new THREE.PointLight('#f1a754', 0.22, 7, 2)
+    this.incenseGlow = new THREE.PointLight('#ff8a3c', 0.55, 7, 2)
     this.incenseGlow.position.set(0, 1.8, -2.6)
     this.scene.add(this.incenseGlow)
+    this.incenseSmoke = createIncenseSmokeSystem(1500)
+    this.scene.add(this.incenseSmoke.sprite)
     this.initRestingCoins()
     if (!isImmediate) {
       this.initProgressiveLoading()
@@ -635,6 +655,8 @@ export class TempleWorld {
         } else {
           requestAnimationFrame(runNextSlice)
         }
+      } else {
+        this.batchStaticGroup(this.courtyard.staticArchGroup, new Set(this.occluderCandidates))
       }
     }
     // 進入場景立即於背景啟動分幀（2.5ms切片）載入，極速平滑補齊各區域
@@ -1281,7 +1303,7 @@ export class TempleWorld {
       }
 
       // 6. 殿前暖金神光
-      const glow = new THREE.PointLight('#ffaa48', 1.85, 13, 1.5)
+      const glow = new THREE.PointLight('#ff9a3c', 2.7, 16, 1.5)
       glow.position.set(0, -0.12, 0)
       g.add(glow)
 
@@ -1290,7 +1312,7 @@ export class TempleWorld {
 
     // Portal Floor Illumination (大殿中門御門與龍虎二門迎賓暖光)
     for (const x of [-6.75, 0, 6.75]) {
-      const portalLight = new THREE.PointLight('#ffc878', 1.6, 11, 1.6)
+      const portalLight = new THREE.PointLight('#ffb866', 2.2, 12, 1.6)
       portalLight.position.set(x, 3.8, 6.2)
       hall.add(portalLight)
     }
@@ -2377,7 +2399,72 @@ export class TempleWorld {
       cap.rotation.x = z < 0 ? -0.22 : 0.22
       group.add(cap)
     }
+    this.batchStaticGroup(group, new Set())
     return group
+  }
+
+  /** 將靜態群組中同材質與同陰影設定的 Mesh 批次合併，壓低全場 drawCalls */
+  private batchStaticGroup(root: THREE.Object3D | undefined, protectedSet: Set<THREE.Object3D>): void {
+    if (!root) return
+    root.updateMatrixWorld(true)
+    const rootInv = new THREE.Matrix4().copy(root.matrixWorld).invert()
+    const isProtected = (obj: THREE.Object3D): boolean => {
+      let cur: THREE.Object3D | null = obj
+      while (cur && cur !== root) {
+        if (protectedSet.has(cur) || cur.userData?.noBatch === true) return true
+        cur = cur.parent
+      }
+      return false
+    }
+
+    const buckets = new Map<
+      string,
+      { mat: THREE.Material; castShadow: boolean; receiveShadow: boolean; items: { geo: THREE.BufferGeometry; mesh: THREE.Mesh }[] }
+    >()
+
+    root.traverse(obj => {
+      if (!(obj instanceof THREE.Mesh) || obj instanceof THREE.InstancedMesh) return
+      if (isProtected(obj)) return
+      if (Array.isArray(obj.material) || !obj.material) return
+      if ((obj.material as THREE.Material).transparent) return
+      const g = obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry.clone()
+      const relMat = new THREE.Matrix4().multiplyMatrices(rootInv, obj.matrixWorld)
+      g.applyMatrix4(relMat)
+      if (!g.attributes.normal) g.computeVertexNormals()
+      if (!g.attributes.uv) {
+        g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2))
+      }
+      for (const k of Object.keys(g.attributes)) {
+        if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k)
+      }
+      const key = `${obj.material.uuid}_${obj.castShadow ? 1 : 0}_${obj.receiveShadow ? 1 : 0}`
+      let bucket = buckets.get(key)
+      if (!bucket) {
+        bucket = { mat: obj.material, castShadow: obj.castShadow, receiveShadow: obj.receiveShadow, items: [] }
+        buckets.set(key, bucket)
+      }
+      bucket.items.push({ geo: g, mesh: obj })
+    })
+
+    for (const bucket of buckets.values()) {
+      if (bucket.items.length <= 1) {
+        bucket.items.forEach(it => it.geo.dispose())
+        continue
+      }
+      const merged = mergeGeometries(
+        bucket.items.map(it => it.geo),
+        false,
+      )
+      bucket.items.forEach(it => it.geo.dispose())
+      if (!merged) continue
+      const batched = new THREE.Mesh(merged, bucket.mat)
+      batched.castShadow = bucket.castShadow
+      batched.receiveShadow = bucket.receiveShadow
+      root.add(batched)
+      for (const it of bucket.items) {
+        it.mesh.parent?.remove(it.mesh)
+      }
+    }
   }
 
   private textMaterial(text: string, foreground: string, background: string): THREE.MeshBasicMaterial {
@@ -2997,7 +3084,7 @@ export class TempleWorld {
     if (!root || this.guanyinModelPlaced) return
     const statueH = 3.2
     const statueW = statueH * (2 / 3)
-    new THREE.TextureLoader().load('./assets/guanyin-golden-v2.png', tex => {
+    new THREE.TextureLoader().load('./assets/guanyin-golden-v2.webp', tex => {
       tex.colorSpace = THREE.SRGBColorSpace
       const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.05, side: THREE.DoubleSide })
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(statueW, statueH), mat)
@@ -3270,7 +3357,7 @@ export class TempleWorld {
         const rawSize = rawBounds.getSize(new THREE.Vector3())
         if (!Number.isFinite(rawSize.y) || rawSize.y <= 0.01) {
           console.warn('大殿觀音 3D 模型尺寸無效，退回平面金身。')
-          this.replaceDeityWithPortrait(root, './assets/guanyin-golden-v2.png', 2.42, 3.62, 1.78, -0.1)
+          this.replaceDeityWithPortrait(root, './assets/guanyin-golden-v2.webp', 2.42, 3.62, 1.78, -0.1)
           return
         }
 
@@ -3322,7 +3409,7 @@ export class TempleWorld {
       undefined,
       err => {
         console.warn('大殿觀音 3D 模型載入失敗，退回平面金身。', err)
-        this.replaceDeityWithPortrait(root, './assets/guanyin-golden-v2.png', 2.42, 3.62, 1.78, -0.1)
+        this.replaceDeityWithPortrait(root, './assets/guanyin-golden-v2.webp', 2.42, 3.62, 1.78, -0.1)
       },
     )
   }
@@ -3496,7 +3583,7 @@ export class TempleWorld {
       root.add(coin)
     }
 
-    this.replaceDeityWithPortrait(root, './assets/caishen-golden-v2.png', 2.1, 2.57, 1.48, -0.1)
+    this.replaceDeityWithPortrait(root, './assets/caishen-golden-v2.webp', 2.1, 2.57, 1.48, -0.1)
 
     root.traverse(obj => {
       if (obj instanceof THREE.Mesh) {
@@ -3698,7 +3785,7 @@ export class TempleWorld {
       root.add(petal)
     }
 
-    this.replaceDeityWithPortrait(root, './assets/yuelao-golden-v2.png', 1.92, 2.88, 1.56, -0.1)
+    this.replaceDeityWithPortrait(root, './assets/yuelao-golden-v2.webp', 1.92, 2.88, 1.56, -0.1)
 
     root.traverse(obj => {
       if (obj instanceof THREE.Mesh) {
@@ -4130,7 +4217,7 @@ export class TempleWorld {
     }
 
     const loader = new THREE.TextureLoader()
-    loader.load('./assets/dragon-guanyin.png', applyTexture)
+    loader.load('./assets/dragon-guanyin.webp', applyTexture)
 
     // Soft oval contact shadow, horizontally aligned to the platform. It lives in
     // the same anchored group as the sprite, so the contact stays correct when
@@ -4480,7 +4567,7 @@ export class TempleWorld {
     this.pbr.applyQuality(quality)
     this.mainHallRoof3D?.applyQuality(quality)
     this.sun.castShadow = quality !== 'low'
-    const mapSize = quality === 'low' ? 512 : quality === 'medium' ? 1024 : 2048
+    const mapSize = quality === 'low' ? 512 : 2048
     if (this.shadowMapResolution !== mapSize) {
       this.shadowMapResolution = mapSize
       this.sun.shadow.mapSize.set(mapSize, mapSize)
@@ -4493,7 +4580,7 @@ export class TempleWorld {
 
   private applyTimeConfig(cfg: TimeConfig, immediate = false): void {
     this.targetEnvIntensity =
-      this.timeOfDay === 'night' ? 0.24 : this.timeOfDay === 'dawn' ? 0.52 : this.timeOfDay === 'dusk' ? 0.56 : 0.68
+      this.timeOfDay === 'night' ? 0.38 : this.timeOfDay === 'dawn' ? 0.45 : this.timeOfDay === 'dusk' ? 0.45 : 0.58
     this.targetBgColor.set(cfg.bgColor)
     this.targetFogColor.set(cfg.fogColor)
     this.targetFogNear = cfg.fogNear
@@ -4517,8 +4604,10 @@ export class TempleWorld {
     this.targetStarsOpacity = cfg.starsOpacity
     this.targetMilkyWayOpacity = cfg.milkyWayOpacity
     this.isSkyTransitioning = true
+    this.courtyard?.setTimeAtmosphere(this.timeOfDay)
 
     if (immediate) {
+      this.currentSunOffset.copy(this.targetSunPos)
       if (this.scene.background instanceof THREE.Color) this.scene.background.copy(this.targetBgColor)
       const fog = this.scene.fog as THREE.Fog
       if (fog) {
@@ -4593,11 +4682,18 @@ export class TempleWorld {
         [0.8, 0.9, -0.3, 2.1],
         [-1.1, 0.8, 0.2, 1.9],
       ]
+      const puffGeos: THREE.BufferGeometry[] = []
       for (const [px, py, pz, pr] of puffs) {
-        const puff = new THREE.Mesh(new THREE.SphereGeometry(pr, 10, 8), this.cloudMat)
-        puff.position.set(px, py, pz)
-        puff.scale.y = 0.62 // Flatter bottoms for floating cloud look
-        g.add(puff)
+        const sg = new THREE.SphereGeometry(pr, 10, 8)
+        sg.scale(1, 0.62, 1)
+        sg.translate(px, py, pz)
+        puffGeos.push(sg)
+      }
+      const mergedCloud = mergeGeometries(puffGeos, false)
+      for (const sg of puffGeos) sg.dispose()
+      if (mergedCloud) {
+        const cloudMesh = new THREE.Mesh(mergedCloud, this.cloudMat)
+        g.add(cloudMesh)
       }
       g.scale.setScalar(scale)
       g.position.set(x, y, z)
@@ -4616,7 +4712,7 @@ export class TempleWorld {
     this.chibi.root.position.copy(feet)
     this.chibi.root.rotation.y = heading
   }
-  animateAvatar(dt: number, time: number, speed: number, reducedMotion: boolean, bow = 0): void { this.chibi.animate(dt, time, speed, reducedMotion, bow) }
+  animateAvatar(dt: number, time: number, speed: number, reducedMotion: boolean, bow = 0, cameraPos?: THREE.Vector3): void { this.chibi.animate(dt, time, speed, reducedMotion, bow, cameraPos) }
   setCharacter(id: string): void { this.chibi.setPalette(id) }
   /** Objects excluded from click picking (the visitor and guidance helpers). */
   get pickIgnore(): THREE.Object3D[] {
@@ -4737,7 +4833,9 @@ export class TempleWorld {
   ): void {
     if (action === 'incense' || action === 'wish' || action === 'prayer') {
       this.spawnSmoke(new THREE.Vector3(0, 1.2, -2.6))
-      this.incenseGlow.intensity = 0.9
+      this.incenseGlow.intensity = 2.4
+      this.ritualBoost = 1.0
+      this.lampWaveTimer = 0
     }
     if (action.startsWith('lamp-')) {
       const id = action.slice(5) as LampId
@@ -4765,7 +4863,21 @@ export class TempleWorld {
   }
 
   getGpuComputeNodes(dt: number): unknown[] {
-    return this.courtyard ? this.courtyard.getGpuComputeNodes(dt) : []
+    const nodes = this.courtyard ? this.courtyard.getGpuComputeNodes(dt) : []
+    if (this.chibi?.getGpuComputeNodes) {
+      nodes.push(...this.chibi.getGpuComputeNodes(dt))
+    }
+    if (this.incenseSmoke) {
+      if (this.outdoorUrn) this._smokeEmitA.set(this.outdoorUrn.position.x, 1.12, this.outdoorUrn.position.z)
+      const inner = this.mainHallSmokeSpots[0]
+      if (inner) this._smokeEmitB.copy(inner)
+      else this._smokeEmitB.copy(this._smokeEmitA)
+      this.incenseSmoke.setEmitters(this._smokeEmitA, this._smokeEmitB)
+      this.incenseSmoke.setDelta(dt)
+      this.incenseSmoke.setRitualBoost(this.ritualBoost)
+      nodes.push(this.incenseSmoke.computeUpdate)
+    }
+    return nodes
   }
 
   update(dt: number, time: number, playerPosition: THREE.Vector3, activePoint: ShrinePointId | null, camera?: THREE.Camera): void {
@@ -4845,12 +4957,31 @@ export class TempleWorld {
     const texelSize = (this.shadowHalfExtent * 2) / Math.max(512, this.shadowMapResolution)
     const snapX = Math.round(playerPosition.x / texelSize) * texelSize
     const snapZ = Math.round(playerPosition.z / texelSize) * texelSize
-    const sunOffset = this.targetSunPos
+    const sunOffset = this.currentSunOffset
     this.sun.target.position.set(snapX, 0, snapZ)
     this.sun.position.set(snapX + sunOffset.x, sunOffset.y, snapZ + sunOffset.z)
     this.sun.target.updateMatrixWorld()
-    this.incenseGlow.intensity = THREE.MathUtils.damp(this.incenseGlow.intensity, 0.22, 1.4, dt)
-    this.courtyard.update(dt, time)
+    // 天公爐香火微弱紅光閃爍（基準 0.55，上香時短暫增亮至 2.4 後回落，並驅動 GPU 祥雲香煙與光明燈逐排點亮）
+    const emberFlicker = 0.55 + Math.sin(time * 7.3) * 0.08 + Math.sin(time * 13.1) * 0.05
+    this.incenseGlow.intensity = THREE.MathUtils.damp(this.incenseGlow.intensity, emberFlicker, 1.4, dt)
+    if (this.ritualBoost > 0) this.ritualBoost = Math.max(0, this.ritualBoost - dt * 0.22)
+    if (this.lampWaveTimer >= 0) {
+      this.lampWaveTimer += dt
+      const lampOrder: LampId[] = ['peace', 'wealth', 'study']
+      for (let idx = 0; idx < lampOrder.length; idx++) {
+        const tLocal = this.lampWaveTimer - idx * 0.35
+        if (tLocal >= 0 && tLocal < 3.6) {
+          const id = lampOrder[idx]
+          const mat = this.lampMats.get(id)
+          const light = this.lampLights.get(id)
+          const wavePulse = tLocal < 1.8 ? Math.sin((tLocal / 1.8) * Math.PI * 0.5) : 1.0 - (tLocal - 1.8) / 1.8
+          if (mat) mat.emissiveIntensity = Math.max(mat.emissiveIntensity, 0.38 + wavePulse * 0.85)
+          if (light) light.intensity = Math.max(light.intensity, 0.3 + wavePulse * 1.35)
+        }
+      }
+      if (this.lampWaveTimer > 4.8) this.lampWaveTimer = -1
+    }
+    this.courtyard.update(dt, time, camera)
     this.npcs.update(dt, time, playerPosition, camera)
 
     // Real-world time auto synchronization check every 5 seconds
@@ -4881,7 +5012,7 @@ export class TempleWorld {
       }
       this.sun.color.lerp(this.targetSunColor, alpha)
       this.sun.intensity = THREE.MathUtils.lerp(this.sun.intensity, this.targetSunIntensity, alpha)
-      this.sun.position.lerp(this.targetSunPos, alpha)
+      this.currentSunOffset.lerp(this.targetSunPos, alpha)
       this.hemiLight.color.lerp(this.targetHemiColor, alpha)
       this.hemiLight.groundColor.lerp(this.targetHemiGroundColor, alpha)
       this.hemiLight.intensity = THREE.MathUtils.lerp(this.hemiLight.intensity, this.targetHemiIntensity, alpha)

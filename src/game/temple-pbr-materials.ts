@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { MeshPhysicalNodeMaterial } from 'three/webgpu'
+import { abs, clamp, dot, float, mix, normalView, normalWorld, positionViewDirection, positionWorld, pow, smoothstep, vec3 } from 'three/tsl'
 import type { Quality } from '../engine/save'
 
 export type TemplePbrKind =
@@ -436,6 +438,28 @@ export function createTempleIblTexture(renderer?: THREE.WebGLRenderer | { isWebG
 }
 
 /**
+ * WebGPU TSL 表面節點強化：
+ * - 琉璃瓦：月光冷青菲涅爾掠角流光（搭配 clearcoat 1.0 真實釉面高光）
+ * - 鎏金斗拱／匾額金飾：暖金菲涅爾邊緣閃光（配合 TSL Bloom 產生自然光暈）
+ * - 花崗岩／青斗石／御路：依法線朝向計算立面環境光遮蔽（石階踢面與台基側壁微暗角，凸顯階梯立體感）
+ */
+function applyTslSurfaceNodes(mat: MeshPhysicalNodeMaterial, kind: TemplePbrKind): void {
+  const facing = clamp(float(1.0).sub(abs(dot(normalView, positionViewDirection))), 0.0, 1.0)
+  const node = mat as unknown as { emissiveNode: unknown; aoNode: unknown }
+  if (kind === 'glazedRoofTile') {
+    node.emissiveNode = vec3(0.28, 0.5, 0.62).mul(pow(facing, float(4.0))).mul(0.24)
+  } else if (kind === 'gildedGold') {
+    node.emissiveNode = vec3(1.0, 0.7, 0.28).mul(pow(facing, float(3.0))).mul(0.2)
+  } else if (kind === 'courtyardStone' || kind === 'imperialRoad' || kind === 'plinthStone') {
+    // 水平面（normal.y≈1）維持 1.0；垂直踢面與側壁壓至 0.6，並在近地 0.25m 內加深接地暗角
+    const riser = mix(float(0.6), float(1.0), smoothstep(float(0.2), float(0.9), normalWorld.y))
+    const groundContact = mix(float(0.78), float(1.0), smoothstep(float(0.02), float(0.32), positionWorld.y))
+    const isVertical = float(1.0).sub(smoothstep(float(0.2), float(0.9), normalWorld.y))
+    node.aoNode = riser.mul(mix(float(1.0), groundContact, isVertical))
+  }
+}
+
+/**
  * 東方宮廟共用 PBR 材質庫：
  * - 以單例快取共享基礎貼圖，依 UV repeat 需求建立輕量 clone，避免貼圖過度拉伸與記憶體重複。
  * - 支援 low / medium / high 三階畫質動態降級（low 關閉法線與粗糙度貼圖以兼顧手機效能）。
@@ -504,28 +528,49 @@ export class TemplePbrLibrary {
       roughnessMap: cloneWithRepeat(base.roughnessMap),
     }
 
-    const presets: Record<TemplePbrKind, { roughness: number; metalness: number; normalScale: number; env: number }> = {
-      courtyardStone: { roughness: 0.84, metalness: 0.04, normalScale: 0.85, env: 0.65 },
-      imperialRoad: { roughness: 0.78, metalness: 0.06, normalScale: 0.9, env: 0.7 },
-      plinthStone: { roughness: 0.72, metalness: 0.05, normalScale: 0.75, env: 0.75 },
-      vermilionWood: { roughness: 0.38, metalness: 0.08, normalScale: 0.6, env: 0.95 },
-      darkTimber: { roughness: 0.52, metalness: 0.06, normalScale: 0.65, env: 0.8 },
-      glazedRoofTile: { roughness: 0.28, metalness: 0.16, normalScale: 1.15, env: 1.2 },
-      agedBronze: { roughness: 0.36, metalness: 0.76, normalScale: 0.85, env: 1.15 },
-      gildedGold: { roughness: 0.26, metalness: 0.84, normalScale: 0.55, env: 1.2 },
+    // WebGPU PBR 預設：琉璃瓦釉面清漆層、朱紅半消光漆面、斗拱／匾額金箔高金屬度、花崗岩／青斗石粗糙度
+    const presets: Record<TemplePbrKind, { roughness: number; metalness: number; normalScale: number; env: number; clearcoat: number; clearcoatRoughness: number }> = {
+      courtyardStone: { roughness: 0.86, metalness: 0.03, normalScale: 0.95, env: 0.6, clearcoat: 0, clearcoatRoughness: 1 },
+      imperialRoad: { roughness: 0.8, metalness: 0.05, normalScale: 1.0, env: 0.65, clearcoat: 0, clearcoatRoughness: 1 },
+      plinthStone: { roughness: 0.74, metalness: 0.05, normalScale: 0.9, env: 0.7, clearcoat: 0, clearcoatRoughness: 1 },
+      vermilionWood: { roughness: 0.46, metalness: 0.06, normalScale: 0.75, env: 0.9, clearcoat: 0.38, clearcoatRoughness: 0.42 },
+      darkTimber: { roughness: 0.54, metalness: 0.06, normalScale: 0.7, env: 0.8, clearcoat: 0.22, clearcoatRoughness: 0.5 },
+      glazedRoofTile: { roughness: 0.22, metalness: 0.12, normalScale: 1.15, env: 1.25, clearcoat: 1.0, clearcoatRoughness: 0.08 },
+      agedBronze: { roughness: 0.36, metalness: 0.78, normalScale: 0.85, env: 1.15, clearcoat: 0, clearcoatRoughness: 1 },
+      gildedGold: { roughness: 0.24, metalness: 0.85, normalScale: 0.55, env: 1.25, clearcoat: 0.3, clearcoatRoughness: 0.2 },
     }
     const p = presets[kind]
 
-    const material = new THREE.MeshStandardMaterial({
-      color: '#ffffff',
-      map: bundle.map,
-      normalMap: bundle.normalMap,
-      normalScale: new THREE.Vector2(p.normalScale, p.normalScale),
-      roughnessMap: bundle.roughnessMap,
-      roughness: p.roughness,
-      metalness: p.metalness,
-      envMapIntensity: p.env,
-    })
+    const nativeWebGPU = (window as unknown as { __TEMPLE_NATIVE_WEBGPU__?: boolean }).__TEMPLE_NATIVE_WEBGPU__ !== false
+    let material: THREE.MeshStandardMaterial
+    if (nativeWebGPU) {
+      const physical = new MeshPhysicalNodeMaterial({
+        color: '#ffffff',
+        map: bundle.map,
+        normalMap: bundle.normalMap,
+        normalScale: new THREE.Vector2(p.normalScale, p.normalScale),
+        roughnessMap: bundle.roughnessMap,
+        roughness: p.roughness,
+        metalness: p.metalness,
+        envMapIntensity: p.env,
+        clearcoat: p.clearcoat,
+        clearcoatRoughness: p.clearcoatRoughness,
+      })
+      applyTslSurfaceNodes(physical, kind)
+      // 對外保持 MeshStandardMaterial 介面（NodeMaterial 具備相同 PBR 屬性：normalMap / roughnessMap / envMapIntensity / emissive）
+      material = physical as unknown as THREE.MeshStandardMaterial
+    } else {
+      material = new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        map: bundle.map,
+        normalMap: bundle.normalMap,
+        normalScale: new THREE.Vector2(p.normalScale, p.normalScale),
+        roughnessMap: bundle.roughnessMap,
+        roughness: p.roughness,
+        metalness: p.metalness,
+        envMapIntensity: p.env,
+      })
+    }
 
     const entry: ManagedMaterial = {
       material,

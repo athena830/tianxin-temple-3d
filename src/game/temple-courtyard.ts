@@ -9,6 +9,18 @@ import {
   type CourtyardWebGpuPavilion,
   type TempleGpuAuraSystem,
 } from './pavilion-webgpu-mesh'
+import {
+  createFacetedFoliageGeo,
+  createLanternWarmHaloSprite,
+  createLotusBobMaterial,
+  createLotusFountainSystem,
+  createLotusPondWaterMaterial,
+  createRoughBarkMaterial,
+  createSakuraPetalComputeSystem,
+  createSwayFoliageMaterial,
+  type LotusFountainSystem,
+  type SakuraPetalSystem,
+} from './courtyard-webgpu-effects'
 import type { TemplePbrLibrary } from './temple-pbr-materials'
 import { disposeWorldScene } from './world-dispose'
 
@@ -82,10 +94,22 @@ export interface CourtyardSkyLanternGroup {
 }
 
 export class FrontCourtyard {
+  readonly staticArchGroup = new THREE.Group()
   private readonly lanternMats: THREE.MeshStandardMaterial[] = []
   private webgpuPavilion?: CourtyardWebGpuPavilion
+  private pondWaterMat?: THREE.Material
+  private lanternGlowScale = 1.0
+  private targetLanternGlowScale = 1.0
+  private readonly targetWaterSkyColor = new THREE.Color(0.28, 0.44, 0.62)
+  private targetWaterLanternFactor = 1.0
   private gpuAura?: TempleGpuAuraSystem
+  private gpuFountain?: LotusFountainSystem
+  private gpuSakura?: SakuraPetalSystem
   private fairyMesh?: THREE.Mesh
+  private fairyModel3D?: THREE.Object3D
+  private fairyModelBaseY = 0.28
+  private fairyModelBaseScale = 1.0
+  private fairyModelBaseRotY = 0
   private fairyBaseY = 0.28
   private readonly skyLanternGroups: CourtyardSkyLanternGroup[] = []
   private readonly playerLanternStandPos = new THREE.Vector3(-12.5, 0, 23.5)
@@ -178,12 +202,12 @@ export class FrontCourtyard {
   }
 
   private initPermanentPointLights(): void {
-    // 1. Lotus pond stone lantern light
+    // 1. Lotus pond stone lantern light (增強池畔石燈籠暖黃光暈，映照波動池水與周邊葉緣)
     const { x: pondX, z: pondZ } = LOTUS_POND
     const rx = 5.2 - 0.55
     const rz = 3.7 - 0.5
-    const pondLamp = new THREE.PointLight('#ffbe55', 1.0, 7.5, 1.8)
-    pondLamp.position.set(pondX + rx * 0.72, 1.62, pondZ - rz * 0.22)
+    const pondLamp = new THREE.PointLight('#ffb848', 2.45, 13.5, 1.55)
+    pondLamp.position.set(pondX + rx * 0.72, 1.68, pondZ - rz * 0.22)
     this.c.scene.add(pondLamp)
     this.prewarmedLights.set('lotus_pond_lantern', pondLamp)
 
@@ -194,10 +218,12 @@ export class FrontCourtyard {
     ]
     for (const { x, z } of lanternCoords) {
       const key = `lantern_${x.toFixed(1)}_${z.toFixed(1)}`
-      const l = new THREE.PointLight('#ffc060', 1.45, 10.5, 1.8)
-      l.position.set(x, 1.6, z)
-      l.userData.origIntensity = 1.45
-      if (x < -25) {
+      const isCourtyard = x > -25
+      const intensity = isCourtyard ? 2.55 : 1.45
+      const l = new THREE.PointLight('#ffb448', intensity, isCourtyard ? 14.0 : 10.5, isCourtyard ? 1.55 : 1.8)
+      l.position.set(x, 1.68, z)
+      l.userData.origIntensity = intensity
+      if (!isCourtyard) {
         l.intensity = 0
         this.trailLanternLights.push(l)
       }
@@ -233,6 +259,8 @@ export class FrontCourtyard {
   }
 
   constructor(private readonly c: BuildContext, immediate = false) {
+    this.staticArchGroup.name = 'FrontCourtyard_Static_Arch'
+    this.c.scene.add(this.staticArchGroup)
     this.addGround()
     this.addWalls()
     this.addRoad()
@@ -250,7 +278,7 @@ export class FrontCourtyard {
 
   private add(mesh: THREE.Object3D, shadow = false): THREE.Object3D {
     mesh.traverse(o => { if (o instanceof THREE.Mesh) { o.castShadow = shadow; o.receiveShadow = true } })
-    this.c.scene.add(mesh)
+    this.staticArchGroup.add(mesh)
     return mesh
   }
 
@@ -271,8 +299,9 @@ export class FrontCourtyard {
     floor.castShadow = false
     // WebGPU TSL 廟埕青石磚微濕月光與燈火反光覆層
     this.c.scene.add(createCourtyardWebGpuSheenOverlay())
-    // WebGPU Compute Shader 1,500 顆金色／淡藍靈氣浮塵粒子
-    this.gpuAura = createTempleGpuAuraParticles(1500)
+    // WebGPU Compute Shader 1,800 顆金色／淡藍靈氣浮塵粒子（目前先預設隱藏，保留系統可隨時開啟）
+    this.gpuAura = createTempleGpuAuraParticles(1800)
+    this.gpuAura.points.visible = false
     this.c.scene.add(this.gpuAura.points)
     // Entrance plaza outside the arch, where the visitor first appears.
     const plazaMat = this.c.pbr ? this.c.pbr.get('plinthStone', 7, 2) : this.c.mat(PAL.paving, 0.95)
@@ -807,6 +836,10 @@ export class FrontCourtyard {
       const center = bounds.getCenter(new THREE.Vector3())
       model.position.set(cx - 1.35 - center.x, this.fairyBaseY - bounds.min.y, cz - center.z)
       model.name = 'tianxin-fairy-3d'
+      this.fairyModel3D = model
+      this.fairyModelBaseY = model.position.y
+      this.fairyModelBaseScale = model.scale.y
+      this.fairyModelBaseRotY = model.rotation.y
       model.traverse(object => {
         if (object instanceof THREE.Mesh) {
           object.castShadow = true
@@ -1025,39 +1058,52 @@ export class FrontCourtyard {
     // Traditional Genshin Liyue Waterside Stone Lantern atop rock (池畔水榭原神璃月仙風石燈籠)
     const lanternBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.32, 0.16, 6), stoneWall)
     lanternBase.position.set(rx * 0.72, 1.42, -rz * 0.22)
-    const waterLampMat = this.c.mat('#ffe896', 0.35)
-    waterLampMat.emissive.set('#ff9e30')
-    waterLampMat.emissiveIntensity = 0.9
+    const waterLampMat = this.c.mat('#fff0b3', 0.25)
+    waterLampMat.emissive.set('#ffa638')
+    waterLampMat.emissiveIntensity = 1.35
     this.lanternMats.push(waterLampMat)
     const lanternWindow = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.28, 6), waterLampMat)
     lanternWindow.position.set(rx * 0.72, 1.62, -rz * 0.22)
+    const lanternHalo = createLanternWarmHaloSprite(1.15, 0.58)
+    lanternHalo.position.set(rx * 0.72, 1.62, -rz * 0.22)
     const lanternRoof = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.42, 0.2, 6), stoneWall)
     lanternRoof.position.set(rx * 0.72, 1.84, -rz * 0.22)
     const lanternFinial = new THREE.Mesh(new THREE.DodecahedronGeometry(0.07), this.c.mat(PAL.gold, 0.4, 0.3))
     lanternFinial.position.set(rx * 0.72, 1.98, -rz * 0.22)
-    g.add(lanternBase, lanternWindow, lanternRoof, lanternFinial)
+    g.add(lanternBase, lanternWindow, lanternHalo, lanternRoof, lanternFinial)
 
     if (!this.prewarmedLights.has('lotus_pond_lantern')) {
-      const lanternLight = new THREE.PointLight('#ffbe55', 1.0, 7.5, 1.8)
-      lanternLight.position.set(rx * 0.72, 1.62, -rz * 0.22)
+      const lanternLight = new THREE.PointLight('#ffb848', 2.45, 13.5, 1.55)
+      lanternLight.position.set(rx * 0.72, 1.68, -rz * 0.22)
       g.add(lanternLight)
     }
 
     this.add(g)
 
-    // 4. Tranquil Jade Water Surface (碧波如鏡池水)
-    const waterMat = new THREE.MeshStandardMaterial({
-      color: '#2a5b51',
-      roughness: 0.16,
-      metalness: 0.26,
-      transparent: true,
-      opacity: 0.94,
-    })
-    const water = new THREE.Mesh(new THREE.CircleGeometry(1, 48), waterMat)
+    // 4. WebGPU TSL 動態水體（雙層移動法線波紋、F0 菲涅爾反光、深度青碧色吸收、池底焦散光網與落水同心圓漣漪）
+    const rockSpoutWorldX = x + rx * 0.62
+    const rockSpoutWorldZ = z - rz * 0.16
+    const lanternWorldX = x + rx * 0.72
+    const lanternWorldZ = z - rz * 0.22
+    const waterMat = createLotusPondWaterMaterial(
+      x,
+      z,
+      rockSpoutWorldX - 0.55,
+      rockSpoutWorldZ + 0.18,
+      lanternWorldX,
+      lanternWorldZ,
+    )
+    this.pondWaterMat = waterMat
+    const water = new THREE.Mesh(new THREE.CircleGeometry(1, 56), waterMat)
+    water.name = 'Lotus_Pond_WebGPU_Water'
     water.rotation.x = -Math.PI / 2
     water.scale.set(rx - 0.06, rz - 0.06, 1)
     water.position.set(x, 0.28, z)
     this.c.scene.add(water)
+
+    // 4B. WebGPU 驅動動態噴泉水流與 480 顆 GPU Compute 落水飛沫
+    this.gpuFountain = createLotusFountainSystem(x, z, rockSpoutWorldX, rockSpoutWorldZ, 480)
+    this.c.scene.add(this.gpuFountain.group)
 
     // 5. Physics Collision Barrier (防止玩家墜入深池)
     this.c.physics.addStaticBox(
@@ -1139,7 +1185,7 @@ export class FrontCourtyard {
       if (geoms.length > 0) {
         const merged = BufferGeometryUtils.mergeGeometries(geoms, false)
         for (const g of geoms) g.dispose()
-        const m = new THREE.Mesh(merged, this.c.mat(color, 0.7))
+        const m = new THREE.Mesh(merged, createLotusBobMaterial(color, 0.65))
         this.c.scene.add(m)
       }
     }
@@ -1278,14 +1324,14 @@ export class FrontCourtyard {
       }
     }
 
-    mergeAndAddMesh(pinkPetalGeoms, this.c.mat(PAL.lotus, 0.6))
-    mergeAndAddMesh(whitePetalGeoms, this.c.mat('#faf6ee', 0.6))
-    mergeAndAddMesh(crimsonPetalGeoms, this.c.mat('#d35670', 0.6))
-    mergeAndAddMesh(flowerHeartGeoms, this.c.mat('#e8c35c', 0.5))
-    mergeAndAddMesh(budConeGeoms, this.c.mat('#ea91a3', 0.6))
-    mergeAndAddMesh(budBaseGeoms, this.c.mat(PAL.lotusPad, 0.7))
-    mergeAndAddMesh(podBodyGeoms, this.c.mat('#728a42', 0.6))
-    mergeAndAddMesh(podTopGeoms, this.c.mat('#a4a046', 0.5))
+    mergeAndAddMesh(pinkPetalGeoms, createLotusBobMaterial(PAL.lotus, 0.55, '#662838', 0.14))
+    mergeAndAddMesh(whitePetalGeoms, createLotusBobMaterial('#faf6ee', 0.52, '#5a5244', 0.12))
+    mergeAndAddMesh(crimsonPetalGeoms, createLotusBobMaterial('#d35670', 0.55, '#5a1a28', 0.14))
+    mergeAndAddMesh(flowerHeartGeoms, createLotusBobMaterial('#f2cf66', 0.45, '#8a6212', 0.24))
+    mergeAndAddMesh(budConeGeoms, createLotusBobMaterial('#ea91a3', 0.58, '#552030', 0.12))
+    mergeAndAddMesh(budBaseGeoms, createLotusBobMaterial(PAL.lotusPad, 0.68))
+    mergeAndAddMesh(podBodyGeoms, createLotusBobMaterial('#728a42', 0.6))
+    mergeAndAddMesh(podTopGeoms, createLotusBobMaterial('#a4a046', 0.5))
 
     if (stemGeoms.length > 0) {
       const mergedStems = BufferGeometryUtils.mergeGeometries(stemGeoms, false)
@@ -1376,13 +1422,13 @@ export class FrontCourtyard {
     const puffTopGeoms: THREE.BufferGeometry[] = []
     const flowerGeoms: THREE.BufferGeometry[] = []
 
-    const basePot = new THREE.CylinderGeometry(0.44, 0.32, 0.36, 6)
-    const baseRim = new THREE.CylinderGeometry(0.46, 0.44, 0.06, 6)
-    const baseSoil = new THREE.CylinderGeometry(0.4, 0.38, 0.05, 6)
-    const baseTrunk = new THREE.CylinderGeometry(0.06, 0.09, 0.45, 6)
-    const basePuff1 = new THREE.DodecahedronGeometry(0.32, 1)
-    const basePuff2 = new THREE.DodecahedronGeometry(0.35, 1)
-    const basePuffTop = new THREE.DodecahedronGeometry(0.24, 1)
+    const basePot = new THREE.CylinderGeometry(0.44, 0.32, 0.36, 8)
+    const baseRim = new THREE.CylinderGeometry(0.46, 0.44, 0.06, 8)
+    const baseSoil = new THREE.CylinderGeometry(0.4, 0.38, 0.05, 8)
+    const baseTrunk = new THREE.CylinderGeometry(0.06, 0.09, 0.45, 7)
+    const basePuff1 = createFacetedFoliageGeo(0.32, 11 + side, 1)
+    const basePuff2 = createFacetedFoliageGeo(0.35, 23 + side, 1)
+    const basePuffTop = createFacetedFoliageGeo(0.24, 37 + side, 1)
     const baseFlower = new THREE.DodecahedronGeometry(0.06)
 
     for (const z of [14, 24, 34, 44]) {
@@ -1407,14 +1453,21 @@ export class FrontCourtyard {
     const mPot = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(potGeoms, false), this.c.mat('#e3ede6', 0.35, 0.15))
     const mRim = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(goldRimGeoms, false), this.c.mat(PAL.gold, 0.4, 0.3))
     const mSoil = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(soilGeoms, false), this.c.mat('#38281a', 0.95))
-    const mTrunk = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(trunkGeoms, false), this.c.mat('#4e3422', 0.85))
-    const mPuff1 = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(puff1Geoms, false), this.c.mat('#2d7348', 0.6))
-    const mPuff2 = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(puff2Geoms, false), this.c.mat('#59b378', 0.55))
-    const mPuffTop = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(puffTopGeoms, false), this.c.mat('#8ee0a6', 0.5))
+    const mTrunk = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(trunkGeoms, false), createRoughBarkMaterial('#4e3422'))
+    const mPuff1 = new THREE.Mesh(
+      BufferGeometryUtils.mergeGeometries(puff1Geoms, false),
+      createSwayFoliageMaterial('#2d7348', '#143822', 0.18, 0.58, 0.045, 0.4),
+    )
+    const mPuff2 = new THREE.Mesh(
+      BufferGeometryUtils.mergeGeometries(puff2Geoms, false),
+      createSwayFoliageMaterial('#59b378', '#224f32', 0.20, 0.54, 0.055, 0.4),
+    )
+    const mPuffTop = new THREE.Mesh(
+      BufferGeometryUtils.mergeGeometries(puffTopGeoms, false),
+      createSwayFoliageMaterial('#8ee0a6', '#2e6642', 0.22, 0.50, 0.065, 0.4),
+    )
 
-    const flowerMat = this.c.mat('#ffb8cf', 0.4)
-    flowerMat.emissive.set('#ff6994')
-    flowerMat.emissiveIntensity = 0.5
+    const flowerMat = createSwayFoliageMaterial('#ffb8cf', '#ff6994', 0.52, 0.42, 0.065, 0.4)
     const mFlower = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(flowerGeoms, false), flowerMat)
 
     for (const g of potGeoms) g.dispose()
@@ -1444,6 +1497,15 @@ export class FrontCourtyard {
     for (let i = start; i < Math.min(start + count, this.COURTYARD_TREES.length); i++) {
       const [x, z] = this.COURTYARD_TREES[i]
       this.genshinTree(x, z, seed++)
+    }
+    // 當最後一批廣場樹木建構完成時，啟動 WebGPU Compute 櫻花飄落花瓣粒子系統
+    if (!this.gpuSakura && start + count >= this.COURTYARD_TREES.length) {
+      const sakuraCenters: [number, number][] = []
+      this.COURTYARD_TREES.forEach(([tx, tz], idx) => {
+        if ((10 + idx) % 3 === 1) sakuraCenters.push([tx, tz])
+      })
+      this.gpuSakura = createSakuraPetalComputeSystem(sakuraCenters, 420)
+      this.c.scene.add(this.gpuSakura.points)
     }
   }
 
@@ -1495,14 +1557,18 @@ export class FrontCourtyard {
     for (const dg of darkGeoms) dg.dispose()
     g.add(new THREE.Mesh(mergedDark, darkStone))
 
-    // Window core
-    const lightMat = this.c.mat('#ffea9f', 0.35)
-    lightMat.emissive.set('#ffa338')
-    lightMat.emissiveIntensity = 0.85
+    // Window core + 暖黃柔光光輪
+    const lightMat = this.c.mat('#fff0b3', 0.25)
+    lightMat.emissive.set('#ffa838')
+    lightMat.emissiveIntensity = 1.35
     this.lanternMats.push(lightMat)
     const windowCore = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.38, 6), lightMat)
     windowCore.position.y = 1.6
     g.add(windowCore)
+
+    const halo = createLanternWarmHaloSprite(1.42, 0.54)
+    halo.position.y = 1.62
+    g.add(halo)
 
     // Flame
     const flameMat = this.c.mat('#ffffff', 0.1)
@@ -1566,8 +1632,8 @@ export class FrontCourtyard {
     stone1.scale.set(1.2, 0.6, 0.9)
     tree.add(stone1)
 
-    // 2. 遒勁自然多段曲折樹幹（Graceful Curved Anime Trunk）- Merged into 1 geometry
-    const barkMat = this.c.mat('#553723', 0.85)
+    // 2. 遒勁自然多段曲折樹幹（粗糙木紋起伏材質）- Merged into 1 geometry
+    const barkMat = createRoughBarkMaterial('#553723')
     const trunkGeoms: THREE.BufferGeometry[] = []
 
     const t1 = new THREE.CylinderGeometry(0.26, 0.38, 1.3, 8)
@@ -1615,21 +1681,10 @@ export class FrontCourtyard {
       emDeep = '#0a2113'; emMid = '#12331f'; emHigh = '#1a482b'; emBright = '#225d37'
     }
 
-    const matDeep = this.c.mat(colDeep, 0.6)
-    matDeep.emissive.set(emDeep)
-    matDeep.emissiveIntensity = 0.2
-
-    const matMid = this.c.mat(colMid, 0.55)
-    matMid.emissive.set(emMid)
-    matMid.emissiveIntensity = 0.22
-
-    const matHigh = this.c.mat(colHigh, 0.5)
-    matHigh.emissive.set(emHigh)
-    matHigh.emissiveIntensity = 0.25
-
-    const matBright = this.c.mat(colBright, 0.45)
-    matBright.emissive.set(emBright)
-    matBright.emissiveIntensity = 0.28
+    const matDeep = createSwayFoliageMaterial(colDeep, emDeep, 0.22, 0.62, 0.075, 1.8)
+    const matMid = createSwayFoliageMaterial(colMid, emMid, 0.25, 0.56, 0.095, 1.8)
+    const matHigh = createSwayFoliageMaterial(colHigh, emHigh, 0.28, 0.50, 0.115, 1.8)
+    const matBright = createSwayFoliageMaterial(colBright, emBright, 0.32, 0.46, 0.130, 1.8)
 
     const clusters: { pos: [number, number, number]; scale: [number, number, number]; mat: THREE.Material }[] = [
       { pos: [-0.6, 2.5, 0.2], scale: [0.95, 0.65, 0.95], mat: matDeep },
@@ -1641,15 +1696,15 @@ export class FrontCourtyard {
       { pos: [0.12, 4.35, -0.05], scale: [1.0, 0.72, 1.0], mat: matBright },
     ]
 
-    for (const c of clusters) {
-      const geo = new THREE.DodecahedronGeometry(1.0, 1)
+    clusters.forEach((c, idx) => {
+      const geo = createFacetedFoliageGeo(1.0, seed * 11 + idx * 7, 1)
       const puff = new THREE.Mesh(geo, c.mat)
       puff.position.set(...c.pos)
       puff.scale.set(...c.scale)
       puff.castShadow = false
       puff.receiveShadow = true
       tree.add(puff)
-    }
+    })
 
     // 4. 飄逸下垂柔美枝梢葉團（Drooping anime foliage accents）- Merged
     const dropGeoms: THREE.BufferGeometry[] = []
@@ -2371,7 +2426,7 @@ export class FrontCourtyard {
       const lanternOriginY = skyLanternMountedY(1.22)
       model.group.position.set(origin.x, lanternOriginY, origin.z)
       model.pointLight.position.set(origin.x, lanternOriginY - 0.15, origin.z)
-      model.group.userData = { skyLantern: true }
+      model.group.userData = { skyLantern: true, noBatch: true }
       model.paperMesh.userData = { skyLantern: true }
       this.add(model.group)
 
@@ -2422,16 +2477,87 @@ export class FrontCourtyard {
   }
 
   getGpuComputeNodes(dt: number): unknown[] {
-    if (!this.gpuAura) return []
-    this.gpuAura.uDt.value = Math.min(0.05, Math.max(0.001, dt))
-    return [this.gpuAura.computeUpdate]
+    const safeDt = Math.min(0.05, Math.max(0.001, dt))
+    const nodes: unknown[] = []
+    if (this.gpuAura && this.gpuAura.points.visible) {
+      this.gpuAura.uDt.value = safeDt
+      nodes.push(this.gpuAura.computeUpdate)
+    }
+    if (this.gpuFountain) {
+      this.gpuFountain.uDt.value = safeDt
+      nodes.push(this.gpuFountain.computeUpdate)
+    }
+    if (this.gpuSakura) {
+      this.gpuSakura.uDt.value = safeDt
+      nodes.push(this.gpuSakura.computeUpdate)
+    }
+    return nodes
   }
 
-  update(dt: number, time: number): void {
+  /** 依時辰平滑調整庭園燈籠亮度與蓮花池水面反射色溫 */
+  setTimeAtmosphere(mode: 'day' | 'dawn' | 'dusk' | 'night'): void {
+    if (mode === 'day') {
+      this.targetLanternGlowScale = 0.25
+      this.targetWaterLanternFactor = 0.22
+      this.targetWaterSkyColor.setRGB(0.42, 0.68, 0.88)
+    } else if (mode === 'dawn') {
+      this.targetLanternGlowScale = 0.85
+      this.targetWaterLanternFactor = 0.78
+      this.targetWaterSkyColor.setRGB(0.68, 0.52, 0.62)
+    } else if (mode === 'dusk') {
+      this.targetLanternGlowScale = 1.15
+      this.targetWaterLanternFactor = 1.05
+      this.targetWaterSkyColor.setRGB(0.76, 0.46, 0.34)
+    } else {
+      this.targetLanternGlowScale = 1.25
+      this.targetWaterLanternFactor = 1.12
+      this.targetWaterSkyColor.setRGB(0.28, 0.44, 0.62)
+    }
+  }
+
+  update(dt: number, time: number, camera?: THREE.Camera): void {
     this.webgpuPavilion?.update(dt, time)
-    for (const m of this.lanternMats) m.emissiveIntensity = 0.5 + Math.sin(time * 1.7) * 0.05
+    const atmoAlpha = Math.min(1.0, dt * 2.2)
+    this.lanternGlowScale = THREE.MathUtils.lerp(this.lanternGlowScale, this.targetLanternGlowScale, atmoAlpha)
+    for (const m of this.lanternMats) {
+      m.emissiveIntensity = (0.5 + Math.sin(time * 1.7) * 0.05) * this.lanternGlowScale
+    }
+    const pondLamp = this.prewarmedLights.get('lotus_pond_lantern')
+    if (pondLamp) {
+      pondLamp.intensity = THREE.MathUtils.lerp(pondLamp.intensity, 2.45 * this.lanternGlowScale, atmoAlpha)
+    }
+    for (const [key, light] of this.prewarmedLights) {
+      if (key.startsWith('lantern_') && light.userData.origIntensity && !this.trailLanternLights.includes(light)) {
+        light.intensity = THREE.MathUtils.lerp(light.intensity, light.userData.origIntensity * this.lanternGlowScale, atmoAlpha)
+      }
+    }
+    if (this.pondWaterMat?.userData.uSkyReflColor && this.pondWaterMat?.userData.uLanternReflFactor) {
+      const uSky = this.pondWaterMat.userData.uSkyReflColor as { value: THREE.Color }
+      const uLantern = this.pondWaterMat.userData.uLanternReflFactor as { value: number }
+      uSky.value.lerp(this.targetWaterSkyColor, atmoAlpha)
+      uLantern.value = THREE.MathUtils.lerp(uLantern.value, this.targetWaterLanternFactor, atmoAlpha)
+    }
     if (this.fairyMesh) {
       this.fairyMesh.position.y = this.fairyBaseY + 1.45 / 2 + Math.sin(time * 1.8) * 0.02
+    }
+    if (this.fairyModel3D) {
+      const breath = Math.sin(time * 2.0) * 0.015
+      this.fairyModel3D.position.y = this.fairyModelBaseY + Math.sin(time * 1.7) * 0.012
+      this.fairyModel3D.scale.y = this.fairyModelBaseScale * (1.0 + breath)
+      this.fairyModel3D.rotation.z = Math.sin(time * 1.35) * 0.016
+      let targetYaw = this.fairyModelBaseRotY
+      let targetPitch = 0
+      if (camera) {
+        const dx = camera.position.x - (-12.95)
+        const dz = camera.position.z - 30.0
+        const dist = Math.hypot(dx, dz)
+        if (dist < 6.0) {
+          targetYaw = this.fairyModelBaseRotY + THREE.MathUtils.clamp(Math.atan2(dx, dz) * 0.18, -0.26, 0.26)
+          targetPitch = 0.045 + Math.sin(time * 2.6) * 0.022
+        }
+      }
+      this.fairyModel3D.rotation.y = THREE.MathUtils.damp(this.fairyModel3D.rotation.y, targetYaw, 4.5, dt)
+      this.fairyModel3D.rotation.x = THREE.MathUtils.damp(this.fairyModel3D.rotation.x, targetPitch, 4.5, dt)
     }
 
     // Sky Lanterns dynamic lifecycle and illumination

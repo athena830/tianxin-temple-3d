@@ -1,7 +1,17 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { Reflector } from 'three/examples/jsm/objects/Reflector.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Physics, RAPIER } from '../engine/physics'
+import {
+  createMarketClothNodeMaterial,
+  createMarketWareNodeMaterial,
+  createMarketWarmDustSystem,
+  createMarketWoodNodeMaterial,
+  hash2D,
+  upgradeMarketCharacterMaterials,
+  type MarketWarmDustSystem,
+} from './market-webgpu-effects'
 import {
   MARKET_BUILDING_SCALE_DEFAULT,
   MARKET_BUILDING_SCALE_MAX,
@@ -26,7 +36,6 @@ import {
   createRedBrickMaterial,
   createSidewalkPBRTextures,
   createTaiwaneseScooter,
-  createWeatheredWoodMaterial,
   createWetRoadReflector,
 } from './market-pbr-assets'
 
@@ -568,6 +577,14 @@ export class MarketWorld {
   private currentPaletteId = 'jade'
   private time = 0
 
+  private warmDust?: MarketWarmDustSystem
+  private readonly lanternBodyMats = new Map<string, THREE.MeshStandardMaterial>()
+  private readonly lanternCapMat = new THREE.MeshStandardMaterial({ color: '#1b1414', roughness: 0.72 })
+  private readonly lanternTasselMat = new THREE.MeshStandardMaterial({ color: '#ffd27d', roughness: 0.42, metalness: 0.85 })
+  private readonly marketWalkwayLights: THREE.PointLight[] = []
+  private targetMarketLanternScale = 1.0
+  private currentMarketLanternScale = 1.0
+
   // 市集 NPC（各攤位攤主與路人訪客，與玉皇宮採用 100% 一致的人物外觀、頭身比與五官風格）
   private readonly marketNpcs: {
     id: string
@@ -609,6 +626,15 @@ export class MarketWorld {
     this.buildReturnArch()
     this.buildStreetDetails()
     this.buildRainSystem()
+    this.warmDust = createMarketWarmDustSystem(1200)
+    this.scene.add(this.warmDust.sprite)
+    for (const wx of [-10.0, -2.0, 5.5, 12.0]) {
+      const wl = new THREE.PointLight('#ff9a3c', 1.35, 11.5, 1.8)
+      wl.position.set(wx, 3.1, 2.8)
+      wl.userData.origIntensity = 1.35
+      this.scene.add(wl)
+      this.marketWalkwayLights.push(wl)
+    }
     this.buildGroundCursor()
     this.buildChibiAvatar()
     this.buildMarketNpcs()
@@ -713,6 +739,7 @@ export class MarketWorld {
   setCharacter(id: string): void {
     this.currentPaletteId = id
     this.chibi?.setPalette(id)
+    if (this.chibi) upgradeMarketCharacterMaterials(this.chibi.root)
   }
 
   private setupAtmosphere(): void {
@@ -975,8 +1002,8 @@ export class MarketWorld {
     const depth = isInfo ? 2.2 : 2.9
     const height = isInfo ? 2.5 : 2.95
 
-    const woodMat = createWeatheredWoodMaterial(false)
-    const woodDarkMat = createWeatheredWoodMaterial(true)
+    const woodMat = createMarketWoodNodeMaterial(PALETTE.wood)
+    const woodDarkMat = createMarketWoodNodeMaterial(PALETTE.woodDark)
     const metalMat = createCorrugatedRustMaterial()
     const brickMat = createRedBrickMaterial()
 
@@ -1073,21 +1100,26 @@ export class MarketWorld {
       group.add(sideWall)
     }
 
-    // 3. PBR 台式斜坡生鏽波浪鐵皮屋頂（真實金屬與鏽蝕法線貼圖）
+    // 3. PBR 台式斜坡生鏽波浪鐵皮屋頂（合併波浪凸脊為單一幾何以壓低 Draw Calls）
     const roofGroup = new THREE.Group()
     roofGroup.position.set(0, height + 0.18, 0.15)
     roofGroup.rotation.x = 0.16
-    const roofPlate = new THREE.Mesh(new THREE.BoxGeometry(width + 0.68, 0.1, depth + 0.92), metalMat)
-    roofPlate.castShadow = true
-    roofPlate.receiveShadow = true
-    roofGroup.add(roofPlate)
-    // 高密度立體波浪鐵皮凸脊
+    const roofGeos: THREE.BufferGeometry[] = []
+    roofGeos.push(new THREE.BoxGeometry(width + 0.68, 0.1, depth + 0.92))
     const ridgeCount = isInfo ? 9 : 13
     for (let i = 0; i < ridgeCount; i += 1) {
       const rx = -width / 2 - 0.2 + (i / (ridgeCount - 1)) * (width + 0.4)
-      const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.055, depth + 0.9), metalMat)
-      ridge.position.set(rx, 0.075, 0)
-      roofGroup.add(ridge)
+      const rg = new THREE.BoxGeometry(0.06, 0.055, depth + 0.9)
+      rg.translate(rx, 0.075, 0)
+      roofGeos.push(rg)
+    }
+    const mergedRoof = mergeGeometries(roofGeos.map(g => (g.index ? g.toNonIndexed() : g)), false)
+    for (const rg of roofGeos) rg.dispose()
+    if (mergedRoof) {
+      const roofPlate = new THREE.Mesh(mergedRoof, metalMat)
+      roofPlate.castShadow = true
+      roofPlate.receiveShadow = true
+      roofGroup.add(roofPlate)
     }
     group.add(roofGroup)
 
@@ -1362,10 +1394,10 @@ export class MarketWorld {
         group.add(pot, plant)
       }
     } else if (spec.style === 'tarot') {
-      // 塔羅占卜：深紫色布簾 + 桌上發光水晶球 + 塔羅牌桌巾
-      const curtainMat = new THREE.MeshLambertMaterial({ color: '#3e1e5c', flatShading: true })
+      // 塔羅占卜：TSL 微風布簾 + 桌上高光清漆水晶球 + 金屬底座 + 塔羅牌桌巾
+      const curtainMat = createMarketClothNodeMaterial('#3e1e5c', spec.x)
       for (const side of [-1, 1]) {
-        const curtain = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.44, height - 0.2, 6), curtainMat)
+        const curtain = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.44, height - 0.2, 6, 4), curtainMat)
         curtain.position.set(side * (width / 2 - 0.48), height / 2, depth / 2 - 0.14)
         curtain.scale.set(1.1, 1, 0.45)
         group.add(curtain)
@@ -1377,27 +1409,22 @@ export class MarketWorld {
       // 深紫桌巾
       const cloth = new THREE.Mesh(
         new THREE.BoxGeometry(width - 0.8, 0.08, 0.86),
-        new THREE.MeshLambertMaterial({ color: '#4c2670' }),
+        createMarketClothNodeMaterial('#4c2670', spec.x + 1.1),
       )
       cloth.position.set(0, 0.92, depth / 2 - 0.52)
       group.add(cloth)
 
-      // 桌上發光水晶球
+      // 桌上發光水晶球與高金屬度銅座
       const crystalStand = new THREE.Mesh(
         new THREE.CylinderGeometry(0.14, 0.2, 0.14, 8),
-        new THREE.MeshLambertMaterial({ color: PALETTE.neonGold }),
+        createMarketWareNodeMaterial(PALETTE.neonGold, 'metal'),
       )
       crystalStand.position.set(0, 1.02, depth / 2 - 0.48)
       group.add(crystalStand)
 
       const crystal = new THREE.Mesh(
         new THREE.IcosahedronGeometry(0.24, 1),
-        new THREE.MeshStandardMaterial({
-          color: '#e5dcff',
-          emissive: '#9f82ff',
-          emissiveIntensity: 0.85,
-          roughness: 0.15,
-        }),
+        createMarketWareNodeMaterial('#e5dcff', 'glass'),
       )
       crystal.position.set(0, 1.32, depth / 2 - 0.48)
       group.add(crystal)
@@ -1745,42 +1772,57 @@ export class MarketWorld {
 
   private createLantern(colorHex: string, radius: number, height: number): THREE.Group {
     const g = new THREE.Group()
-    const body = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius * 0.72, radius * 0.72, height, 8),
-      new THREE.MeshStandardMaterial({
+    let bodyMat = this.lanternBodyMats.get(colorHex)
+    if (!bodyMat) {
+      bodyMat = new THREE.MeshStandardMaterial({
         color: colorHex,
         emissive: colorHex,
-        emissiveIntensity: 1.9,
-        roughness: 0.45,
-      }),
+        emissiveIntensity: 2.0,
+        roughness: 0.42,
+      })
+      this.lanternBodyMats.set(colorHex, bodyMat)
+    }
+    const body = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius * 0.72, radius * 0.72, height, 8),
+      bodyMat,
     )
-    const capMat = new THREE.MeshLambertMaterial({ color: '#1b1414' })
-    const topCap = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.5, radius * 0.65, 0.06, 8), capMat)
-    topCap.position.y = height / 2 + 0.02
-    const botCap = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.6, radius * 0.45, 0.06, 8), capMat)
-    botCap.position.y = -height / 2 - 0.02
+    const topCap = new THREE.CylinderGeometry(radius * 0.5, radius * 0.65, 0.06, 8)
+    topCap.translate(0, height / 2 + 0.02, 0)
+    const botCap = new THREE.CylinderGeometry(radius * 0.6, radius * 0.45, 0.06, 8)
+    botCap.translate(0, -height / 2 - 0.02, 0)
+    const mergedCaps = mergeGeometries([topCap, botCap].map(geo => (geo.index ? geo.toNonIndexed() : geo)), false)
+    topCap.dispose()
+    botCap.dispose()
+    const capsMesh = mergedCaps ? new THREE.Mesh(mergedCaps, this.lanternCapMat) : null
     const tassel = new THREE.Mesh(
       new THREE.CylinderGeometry(0.02, 0.04, 0.16, 5),
-      new THREE.MeshLambertMaterial({ color: PALETTE.neonGold }),
+      this.lanternTasselMat,
     )
     tassel.position.y = -height / 2 - 0.12
-    g.add(body, topCap, botCap, tassel)
+    if (capsMesh) g.add(body, capsMesh, tassel)
+    else g.add(body, tassel)
     return g
   }
 
   private createStool(x: number, y: number, z: number, colorHex: string): THREE.Group {
     const g = new THREE.Group()
     g.position.set(x, y, z)
-    const mat = new THREE.MeshLambertMaterial({ color: colorHex, flatShading: true })
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.07, 0.38), mat)
-    seat.position.y = 0.2
-    seat.castShadow = true
-    g.add(seat)
-    const legGeo = new THREE.BoxGeometry(0.06, 0.4, 0.06)
+    const mat = createMarketWoodNodeMaterial(colorHex)
+    const geos: THREE.BufferGeometry[] = []
+    const seatGeo = new THREE.BoxGeometry(0.38, 0.07, 0.38)
+    seatGeo.translate(0, 0.2, 0)
+    geos.push(seatGeo)
     for (const [lx, lz] of [[-0.14, -0.14], [0.14, -0.14], [-0.14, 0.14], [0.14, 0.14]]) {
-      const leg = new THREE.Mesh(legGeo, mat)
-      leg.position.set(lx, 0, lz)
-      g.add(leg)
+      const legGeo = new THREE.BoxGeometry(0.06, 0.4, 0.06)
+      legGeo.translate(lx, 0, lz)
+      geos.push(legGeo)
+    }
+    const merged = mergeGeometries(geos.map(geo => (geo.index ? geo.toNonIndexed() : geo)), false)
+    for (const geo of geos) geo.dispose()
+    if (merged) {
+      const stoolMesh = new THREE.Mesh(merged, mat)
+      stoolMesh.castShadow = true
+      g.add(stoolMesh)
     }
     return g
   }
@@ -1857,6 +1899,7 @@ export class MarketWorld {
       groundY: 0,
       useStarlightModel: true,
     })
+    upgradeMarketCharacterMaterials(this.chibi.root)
 
     this.avatarVisualRoot.add(this.chibi.root)
     this.avatar.add(this.avatarVisualRoot)
@@ -1881,12 +1924,14 @@ export class MarketWorld {
       { id: 'keeper-info', name: '服務台嚮導', palette: 'azure', x: 10.6, z: 6.0, yaw: Math.PI },
     ]
 
-    for (const k of stallKeepers) {
+    for (let idx = 0; idx < stallKeepers.length; idx += 1) {
+      const k = stallKeepers[idx]
       const chibi = createCharacter({
         palette: k.palette,
         targetHeight: PLAYER_TARGET_HEIGHT,
         groundY: 0.08, // 攤位木台基高度
       })
+      upgradeMarketCharacterMaterials(chibi.root)
       chibi.root.position.set(k.x, chibi.root.position.y, k.z)
       chibi.root.rotation.y = k.yaw
       this.scene.add(chibi.root)
@@ -1898,7 +1943,7 @@ export class MarketWorld {
         baseX: k.x,
         baseZ: k.z,
         facingYaw: k.yaw,
-        phase: Math.random() * Math.PI * 2,
+        phase: hash2D(idx, 19) * Math.PI * 2,
       })
     }
 
@@ -1919,12 +1964,14 @@ export class MarketWorld {
       { id: 'visitor-pine', name: '市集訪客・松', palette: 'pine', x: 5.2, z: 1.5, yaw: -0.2, isWalking: true, walkAmp: 0.7, walkSpeed: 0.5 },
     ]
 
-    for (const v of visitors) {
+    for (let idx = 0; idx < visitors.length; idx += 1) {
+      const v = visitors[idx]
       const chibi = createCharacter({
         palette: v.palette,
         targetHeight: PLAYER_TARGET_HEIGHT,
         groundY: 0,
       })
+      upgradeMarketCharacterMaterials(chibi.root)
       chibi.root.position.set(v.x, chibi.root.position.y, v.z)
       chibi.root.rotation.y = v.yaw
       this.scene.add(chibi.root)
@@ -1939,7 +1986,7 @@ export class MarketWorld {
         isWalking: v.isWalking,
         walkAmp: v.walkAmp,
         walkSpeed: v.walkSpeed,
-        phase: Math.random() * Math.PI * 2,
+        phase: hash2D(idx, 73) * Math.PI * 2,
       })
     }
   }
@@ -1957,9 +2004,60 @@ export class MarketWorld {
     return nearest
   }
 
+  /** 連動全場時辰系統（日間晴空／晨曦／黃昏／子夜）平滑過渡市集燈籠亮度與色溫 */
+  setTimeAtmosphere(mode: 'day' | 'dawn' | 'dusk' | 'night'): void {
+    if (mode === 'day') {
+      this.targetMarketLanternScale = 0.25
+      this.hemiLight.intensity = 1.45
+      this.mainLight.color.set('#fff3dc')
+      this.mainLight.intensity = 1.4
+    } else if (mode === 'dawn') {
+      this.targetMarketLanternScale = 0.78
+      this.hemiLight.intensity = 1.2
+      this.mainLight.color.set('#ffd2b8')
+      this.mainLight.intensity = 1.1
+    } else if (mode === 'dusk') {
+      this.targetMarketLanternScale = 1.08
+      this.hemiLight.intensity = 1.05
+      this.mainLight.color.set('#ffb884')
+      this.mainLight.intensity = 0.95
+    } else {
+      this.targetMarketLanternScale = 1.15
+      this.hemiLight.intensity = 1.15
+      this.mainLight.color.set('#c4d2ff')
+      this.mainLight.intensity = 0.95
+    }
+    this.warmDust?.setAtmosphereIntensity(this.targetMarketLanternScale)
+  }
+
+  getGpuComputeNodes(dt: number): unknown[] {
+    const nodes: unknown[] = []
+    if (this.warmDust) {
+      this.warmDust.setDelta(dt)
+      nodes.push(this.warmDust.computeUpdate)
+    }
+    if (this.chibi?.getGpuComputeNodes) {
+      nodes.push(...this.chibi.getGpuComputeNodes(dt))
+    }
+    return nodes
+  }
+
   /** 每幀更新細雨粒子、燈籠微擺、水晶球脈動與角色走路動畫 */
-  update(dt: number, moveSpeed = 0, facingYaw?: number): void {
+  update(dt: number, moveSpeed = 0, facingYaw?: number, cameraPos?: THREE.Vector3): void {
     this.time += dt
+    const atmoAlpha = Math.min(1, dt * 2.2)
+    this.currentMarketLanternScale = THREE.MathUtils.lerp(
+      this.currentMarketLanternScale,
+      this.targetMarketLanternScale,
+      atmoAlpha,
+    )
+    for (const mat of this.lanternBodyMats.values()) {
+      mat.emissiveIntensity = (2.0 + Math.sin(this.time * 2.2) * 0.14) * this.currentMarketLanternScale
+    }
+    for (const wl of this.marketWalkwayLights) {
+      const orig = (wl.userData.origIntensity as number | undefined) ?? 1.35
+      wl.intensity = THREE.MathUtils.lerp(wl.intensity, orig * this.currentMarketLanternScale, atmoAlpha)
+    }
 
     // 1. Q 版角色走路循環與面向平滑轉向（與玉皇宮完全一致的 Chibi 彈跳、擺臂、小碎步）
     const isMoving = moveSpeed > 0.2
@@ -1970,21 +2068,39 @@ export class MarketWorld {
     }
 
     if (!this.avatarHasCustomModel && this.chibi) {
-      this.chibi.animate(dt, this.time, moveSpeed, false, 0)
+      this.chibi.animate(dt, this.time, moveSpeed, false, 0, cameraPos)
     }
 
-    // 1b. 市集 NPC（攤主與路人訪客）待機呼吸與散步循環
+    // 1b. 市集 NPC（攤主錯峰呼吸／招攬致意與香客巡遊駐足張望）
     for (const npc of this.marketNpcs) {
+      const refPos = cameraPos ?? this.avatar.position
+      const dx = this.avatar.position.x - npc.baseX
+      const dz = this.avatar.position.z - npc.baseZ
+      const distPlayer = Math.hypot(dx, dz)
+      const distCam = Math.hypot(refPos.x - npc.baseX, refPos.z - npc.baseZ)
+      const near = distPlayer < 4.5 || distCam < 4.5
+
       if (npc.isWalking && npc.walkAmp && npc.walkSpeed) {
         const t = this.time * npc.walkSpeed + npc.phase
         const step = Math.sin(t) * npc.walkAmp
         npc.chibi.root.position.x = npc.baseX + step
         const movingRight = Math.cos(t) > 0
-        npc.chibi.root.rotation.y = movingRight ? Math.PI / 2 : -Math.PI / 2
-        npc.chibi.animate(dt, this.time + npc.phase, 1.1, false, 0)
+        const glanceYaw = Math.sin(this.time * 0.7 + npc.phase) > 0.72 ? -0.35 : 0
+        const targetWalkYaw = (movingRight ? Math.PI / 2 : -Math.PI / 2) + glanceYaw
+        npc.chibi.root.rotation.y = THREE.MathUtils.damp(npc.chibi.root.rotation.y, targetWalkYaw, 4.5, dt)
+        npc.chibi.animate(dt, this.time + npc.phase, 1.1, false, near ? 0.12 : 0)
       } else {
-        npc.chibi.root.rotation.y = npc.facingYaw
-        npc.chibi.animate(dt, this.time + npc.phase, 0, false, 0)
+        // 攤主間歇性招手／介紹商品微動作（錯峰相位差）＋近距離訪客轉頭點頭致意
+        const beckonCycle = Math.sin(this.time * 0.85 + npc.phase)
+        const beckon = beckonCycle > 0.65 ? (beckonCycle - 0.65) * 0.45 : 0
+        const swayYaw = Math.sin(this.time * 1.1 + npc.phase) * 0.08
+        const targetYaw = near
+          ? npc.facingYaw + THREE.MathUtils.clamp(Math.atan2(dx, dz) - npc.facingYaw, -0.35, 0.35)
+          : npc.facingYaw + swayYaw
+        npc.chibi.root.rotation.y = THREE.MathUtils.damp(npc.chibi.root.rotation.y, targetYaw, 5.0, dt)
+        npc.chibi.root.rotation.z = Math.sin(this.time * 1.6 + npc.phase) * 0.022
+        const greetBow = near ? 0.16 + Math.sin(this.time * 2.6 + npc.phase) * 0.06 : beckon
+        npc.chibi.animate(dt, this.time + npc.phase, 0, false, greetBow, cameraPos)
       }
     }
 

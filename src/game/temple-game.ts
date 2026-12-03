@@ -746,7 +746,7 @@ export class TempleGame {
     } else {
       this.world.placeAvatar(this._vFeet, this.heading)
       const bow = this.ritualLeft > 0 ? 1 - this.ritualLeft / this.ritualLength : 0
-      this.world.animateAvatar(dt, this.time, this.speedNow, this.reducedMotion, bow)
+      this.world.animateAvatar(dt, this.time, this.speedNow, this.reducedMotion, bow, this.camera.position)
       const lookHeight = this.heroCameraMode ? LOOK_HEIGHT + 1.35 : LOOK_HEIGHT
       this._vTarget.set(this._vFeet.x, this._vFeet.y + lookHeight, this._vFeet.z)
       if (!this.camReady) { this.camTarget.copy(this._vTarget); this.camDistance = this.zoom; this.camReady = true }

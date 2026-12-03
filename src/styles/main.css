@@ -2080,7 +2080,7 @@ body.is-numerology-open .hud-top {
   padding: 0 !important;
   background:
     linear-gradient(90deg, rgba(12, 7, 27, 0.15), rgba(12, 7, 27, 0.48) 36%, rgba(12, 7, 27, 0.48) 68%, rgba(12, 7, 27, 0.18)),
-    url('../../assets/numerology-night-market-temple.png') center center / contain no-repeat,
+    url('../../assets/numerology-night-market-temple.webp') center center / contain no-repeat,
     #150c2c !important;
   background-attachment: fixed !important;
 }
@@ -2216,7 +2216,7 @@ body.is-numerology-open .hud-top {
   .market-panel-wrap.is-numerology-active {
     background:
       linear-gradient(rgba(15, 8, 35, 0.26), rgba(15, 8, 35, 0.30)),
-      url('../../assets/numerology-mobile-temple.png') center bottom / 100% auto no-repeat,
+      url('../../assets/numerology-mobile-temple.webp') center bottom / 100% auto no-repeat,
       #150c2c !important;
     background-attachment: fixed !important;
   }
@@ -2833,8 +2833,20 @@ body.is-numerology-open .hud-top {
   z-index: 500;
   display: grid;
   place-items: center;
-  background: radial-gradient(circle at center, rgba(84, 75, 138, .42), rgba(10, 13, 34, .9));
+  background:
+    radial-gradient(circle at 30% 28%, rgba(166, 212, 255, .18), transparent 45%),
+    radial-gradient(circle at 72% 68%, rgba(243, 197, 122, .16), transparent 48%),
+    radial-gradient(circle at center, rgba(58, 72, 128, .55), rgba(6, 10, 24, .94));
+  backdrop-filter: blur(0px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .52s cubic-bezier(.22, 1, .36, 1), backdrop-filter .52s ease;
+}
+
+.world-transition.is-active {
+  opacity: 1;
   pointer-events: auto;
+  backdrop-filter: blur(10px);
 }
 
 .world-transition[hidden] {
@@ -4016,11 +4028,82 @@ textarea:focus {
 .fatal {
   position: absolute;
   inset: 0;
+  z-index: 900;
   display: grid;
   place-items: center;
-  background: var(--ink);
-  color: var(--paper);
+  padding: 20px;
+  background:
+    radial-gradient(circle at 22% 18%, rgba(212, 168, 88, .14), transparent 44%),
+    radial-gradient(circle at 78% 76%, rgba(116, 178, 198, .15), transparent 48%),
+    linear-gradient(160deg, #0b1020 0%, #14192b 52%, #0a0e1a 100%);
+  color: #f3ead8;
   pointer-events: auto;
+}
+
+.webgpu-fallback-card {
+  max-width: 480px;
+  width: 100%;
+  padding: 32px 28px;
+  border-radius: 22px;
+  border: 1px solid rgba(243, 197, 122, .52);
+  background: rgba(18, 22, 38, .86);
+  box-shadow: 0 24px 72px rgba(0, 0, 0, .58);
+  text-align: center;
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+}
+
+.wf-seal {
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  font: 700 28px var(--serif);
+  color: #fff6e2;
+  background: linear-gradient(145deg, #b83d2e, #8d261a);
+  border: 1.5px solid #f3c57a;
+  box-shadow: 0 6px 20px rgba(184, 61, 46, .42);
+}
+
+.wf-eyebrow {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: .24em;
+  color: #e6c687;
+}
+
+.webgpu-fallback-card h2 {
+  margin: 0;
+  font: 700 22px/1.35 var(--serif);
+  color: #fff8ea;
+}
+
+.wf-desc {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #dcd5c5;
+}
+
+.wf-tips {
+  margin: 4px 0;
+  padding: 12px 16px 12px 28px;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.7;
+  color: #d7e4e2;
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid rgba(243, 197, 122, .22);
+  border-radius: 12px;
+}
+
+.wf-err {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: rgba(243, 234, 216, .48);
+  word-break: break-word;
 }
 
 .touch {
@@ -5019,7 +5102,7 @@ body.has-touch .mode-bar .exit .key {
   padding: 0;
   display: block;
   overflow-y: auto;
-  background: url('../../assets/service-desk-background-desktop.png') center top / 100% auto no-repeat, #100821;
+  background: url('../../assets/service-desk-background-desktop.webp') center top / 100% auto no-repeat, #100821;
 }
 
 .market-panel-wrap.is-service-desk-active .market-panel {
@@ -5158,7 +5241,7 @@ body.has-touch .mode-bar .exit .key {
   width: 112px;
   height: 168px;
   flex: none;
-  background: url('../../assets/service-desk-icons.png') 0% center / 500% 100% no-repeat;
+  background: url('../../assets/service-desk-icons.webp') 0% center / 500% 100% no-repeat;
   filter: drop-shadow(0 3px 6px #0009);
 }
 
@@ -5279,7 +5362,7 @@ body.has-touch .mode-bar .exit .key {
 
 @media (max-width: 640px) {
   .market-panel-wrap.is-service-desk-active {
-    background: url('../../assets/service-desk-background-mobile.png') center top / 100% auto no-repeat, #100821;
+    background: url('../../assets/service-desk-background-mobile.webp') center top / 100% auto no-repeat, #100821;
   }
 
   .is-service-desk-active .service-desk-heading {

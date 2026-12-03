@@ -12,7 +12,7 @@ import { MarketGame } from './game/market-game'
 import type { MarketVenueId } from './game/market-world'
 import { SceneManager, type WorldId } from './game/scene-manager'
 import { LOTUS_POND } from './game/temple-courtyard'
-import { DRAGON_GUANYIN_POS, type ShrinePointId } from './game/temple-world'
+import { DRAGON_GUANYIN_POS, getRealWorldTimeOfDay, type ShrinePointId } from './game/temple-world'
 import { TempleUi } from './ui/temple-ui'
 import { TouchControls } from './ui/touch'
 
@@ -117,7 +117,11 @@ async function boot(): Promise<void> {
     exitExplore,
     cancelGuide: () => game?.setGuide(null),
     goHome: () => { exitExplore(); audio.play('ui') },
-    time: mode => game?.world.setTimeSetting(mode),
+    time: mode => {
+      game?.world.setTimeSetting(mode)
+      const effective = mode === 'auto' ? getRealWorldTimeOfDay().mode : mode
+      activeMarketGame?.world.setTimeAtmosphere(effective)
+    },
     toggleMusic: () => audio.toggleMusic(),
     isMusicPlaying: () => audio.isMusicPlaying(),
     getCurrentMusicState: () => audio.getCurrentMusicState(),
@@ -127,7 +131,11 @@ async function boot(): Promise<void> {
     ritual: action => {
       if (!game) return
       const w = game.world
-      if (action === 'incense') { store.offerIncense(); w.perform('incense'); audio.play('chime'); reopen('incense', '清香裊裊，願觀世音菩薩慈悲護佑，平安吉祥。') }
+      if (action === 'incense') {
+        store.offerIncense(); w.perform('incense'); audio.play('chime')
+        window.setTimeout(() => audio.play('bell'), 220)
+        reopen('incense', '清香裊裊，光明燈逐排點亮，願觀世音菩薩慈悲護佑，平安吉祥。')
+      }
       else if (action === 'wish') { w.perform('wish'); audio.play('chime') }
       else if (action === 'drum') { store.strikeDrum(); w.perform('drum'); audio.play('drum'); ui.toast('「咚——」鼓聲震天，暮鼓收心，萬緣放下。') }
       else if (action === 'bobei') { audio.play('woodfish'); audio.play('coin') }
@@ -222,7 +230,12 @@ async function boot(): Promise<void> {
   ])
   if (firstRun) save.update({ quality: suggestQuality() })
   const renderer = new Renderer(canvas, save.data.quality)
-  await renderer.init()
+  const { isWebGPU } = await renderer.init()
+  if (!isWebGPU) {
+    window.setTimeout(() => {
+      ui.toast('目前裝置未啟用 WebGPU，已自動切換相容模式；建議使用新版 Chrome / Edge 並開啟硬體加速以體驗完整星夜光影。', 5200)
+    }, 1800)
+  }
   const g = new TempleGame(renderer, input, audio)
   game = g
   g.reducedMotion = save.data.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -424,6 +437,7 @@ async function boot(): Promise<void> {
       const next = new MarketGame(renderer, input, audio)
       next.onNear = point => ui.near(point)
       next.setCharacter(store.data.character)
+      next.world.setTimeAtmosphere(game?.world.getTimeOfDay() ?? getRealWorldTimeOfDay().mode)
       return next
     },
     onTransition: (state, message) => ui.setWorldTransition(state !== 'idle', message),
@@ -547,7 +561,24 @@ boot().catch(err => {
   if (el) {
     const box = document.createElement('div')
     box.className = 'fatal'
-    box.textContent = `無法啟動：${String((err as Error)?.message ?? err)}`
+    const card = document.createElement('section')
+    card.className = 'webgpu-fallback-card'
+    card.innerHTML = `
+      <div class="wf-seal" aria-hidden="true">玉</div>
+      <p class="wf-eyebrow">線上 3D 宮廟・星夜水墨導覽</p>
+      <h2>《玉皇宮》需要 WebGPU／硬體加速支援</h2>
+      <p class="wf-desc">您的裝置或瀏覽器目前尚未開啟 WebGPU 圖形加速，暫時無法進入 3D 宮殿場景。建議您透過以下方式開啟完整體驗：</p>
+      <ul class="wf-tips">
+        <li>改用桌面版 <b>Google Chrome</b>、<b>Microsoft Edge</b>（113 以上版本）或支援 WebGPU 的最新系統。</li>
+        <li>確認瀏覽器設定中的「使用硬體加速」已開啟，並更新顯示卡驅動程式。</li>
+      </ul>
+      <div class="wf-actions">
+        <button type="button" class="btn primary wf-reload">重新嘗試進入</button>
+      </div>
+      <p class="wf-err">${String((err as Error)?.message ?? err).replace(/[<>&]/g, '')}</p>
+    `
+    card.querySelector('.wf-reload')?.addEventListener('click', () => location.reload())
+    box.appendChild(card)
     el.replaceChildren(box)
   }
 })

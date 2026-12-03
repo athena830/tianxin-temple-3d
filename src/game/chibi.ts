@@ -415,12 +415,20 @@ export class Chibi {
     else this.proceduralGroup.visible = true
   }
 
+  /** 回傳目前啟用角色模組的 WebGPU Compute Shader 節點 */
+  getGpuComputeNodes(dt: number): unknown[] {
+    if (this.moonFairyCeladon && this.moonFairyCeladon.root.visible && this.moonFairyCeladon.getGpuComputeNodes) {
+      return this.moonFairyCeladon.getGpuComputeNodes(dt)
+    }
+    return []
+  }
+
   /**
    * 角色每幀動作與動畫
    * @param speed 移動速度（米/秒）
    * @param bow 0..1 合十鞠躬參拜混合係數
    */
-  animate(dt: number, time: number, speed: number, reducedMotion: boolean, bow = 0): void {
+  animate(dt: number, time: number, speed: number, reducedMotion: boolean, bow = 0, cameraPos?: THREE.Vector3): void {
     // 幻化切換金色星塵光暈更新
     if (this.burstTimer > 0 && this.burstGroup && this.burstRing && this.burstRingMat && this.burstSparkMat) {
       this.burstTimer = Math.max(0, this.burstTimer - dt)
@@ -443,7 +451,7 @@ export class Chibi {
 
     // A1. 獨立模組「月華仙子（青瓷款）」動畫
     if (this.moonFairyCeladon && this.moonFairyCeladon.root.visible) {
-      this.moonFairyCeladon.update(dt, time, speed, reducedMotion, bow)
+      this.moonFairyCeladon.update(dt, time, speed, reducedMotion, bow, cameraPos)
       return
     }
 

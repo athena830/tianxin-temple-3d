@@ -1,0 +1,40 @@
+{
+  "locked_objects_count": 196,
+  "materials_unchanged": true,
+  "hair_baseline_contacts": {
+    "Fringe 01 | broad sweep toward left temple": 170,
+    "Fringe 02 | fuller middle lock": 238,
+    "Fringe 03 | right crescent lock": 179,
+    "Neck": 0,
+    "Sheer wing upper left": 0,
+    "Sheer wing upper right": 0,
+    "Slender hanging temple braid strand 0": 168,
+    "Slender hanging temple braid strand 0.001": 72,
+    "Soft ceramic ear": 0,
+    "Soft ceramic ear.001": 0
+  },
+  "hair_updated_contacts": {
+    "Fringe 01 | broad sweep toward left temple": 170,
+    "Fringe 02 | fuller middle lock": 238,
+    "Fringe 03 | right crescent lock": 179,
+    "Neck": 0,
+    "Sheer wing upper left": 0,
+    "Sheer wing upper right": 0,
+    "Slender hanging temple braid strand 0": 168,
+    "Slender hanging temple braid strand 0.001": 72,
+    "Soft ceramic ear": 0,
+    "Soft ceramic ear.001": 0
+  },
+  "root_vertices_inside_body_before": 0,
+  "root_vertices_inside_body_after": 40,
+  "Soft unified crown and swept fringe": {
+    "edited_vertices": 3214,
+    "max_index": 8764,
+    "orig_Y_min": -0.013347085565328598
+  },
+  "Single hanging centre sash": {
+    "edited_vertices": 600,
+    "max_index": 599,
+    "orig_Y_min": -0.3556177020072937
+  }
+}

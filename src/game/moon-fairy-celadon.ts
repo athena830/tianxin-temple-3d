@@ -1,4 +1,29 @@
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import {
+  Fn,
+  abs,
+  clamp,
+  color,
+  compute,
+  cos,
+  dot,
+  float,
+  hash,
+  instanceIndex,
+  instancedArray,
+  mix,
+  normalView,
+  positionViewDirection,
+  pow,
+  sin,
+  smoothstep,
+  texture,
+  time,
+  uniform,
+  uv,
+  vec2,
+  vec3,
+} from 'three/tsl'
 
 /**
  * 獨立純 Three.js 程式化建模角色：「月華仙子（青瓷款・VER 3.75.71 完成版）」
@@ -21,7 +46,7 @@ interface CeladonPBRMaps {
 }
 
 interface FloatingParticleItem {
-  mesh: THREE.Mesh
+  mesh: THREE.Object3D
   basePos: THREE.Vector3
   speed: number
   phase: number
@@ -30,7 +55,8 @@ interface FloatingParticleItem {
 
 export interface MoonFairyCeladonInstance {
   readonly root: THREE.Group
-  update(dt: number, time: number, speed: number, reducedMotion: boolean, bow?: number): void
+  update(dt: number, time: number, speed: number, reducedMotion: boolean, bow?: number, cameraPos?: THREE.Vector3): void
+  getGpuComputeNodes?(dt: number): unknown[]
   triggerInteract(): void
   dispose(): void
 }
@@ -648,84 +674,112 @@ export function createMoonFairyCeladon(): MoonFairyCeladonInstance {
   const cloudBaseTex = createCloudBaseTexture()
   textures.push(celadonPBR.colorMap, celadonPBR.bumpMap, celadonPBR.aoMap, wingTex, ribbonTex, cloudBaseTex)
 
-  const matRobe = new THREE.MeshStandardMaterial({
+  // 1. 強化青瓷釉面反射 (roughness: 0.25, clearcoat: 1.0) + 淡青銀色 TSL 菲涅爾輪廓發光 (Rim Light)
+  const fresnelRim = pow(clamp(float(1.0).sub(abs(dot(normalView, positionViewDirection))), 0.0, 1.0), float(2.6))
+  const celadonRimColor = vec3(0.62, 0.92, 0.98)
+
+  const matRobe = new THREE.MeshPhysicalNodeMaterial({
     map: celadonPBR.colorMap,
     bumpMap: celadonPBR.bumpMap,
-    bumpScale: 0.024,
+    bumpScale: 0.026,
     aoMap: celadonPBR.aoMap,
-    aoMapIntensity: 0.65,
-    emissive: new THREE.Color('#7ca8a4'),
-    emissiveIntensity: 0.14,
-    roughness: 0.50,
+    aoMapIntensity: 0.85,
+    roughness: 0.25,
     metalness: 0.06,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.12,
     side: THREE.DoubleSide,
   })
-  const matCeladonSoft = new THREE.MeshStandardMaterial({
+  matRobe.emissiveNode = celadonRimColor.mul(fresnelRim).mul(0.88)
+
+  const matCeladonSoft = new THREE.MeshPhysicalNodeMaterial({
     color: '#bce0d4',
-    emissive: new THREE.Color('#80aca4'),
-    emissiveIntensity: 0.14,
-    roughness: 0.54,
-    metalness: 0.05,
+    roughness: 0.25,
+    metalness: 0.06,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.14,
     side: THREE.DoubleSide,
   })
+  matCeladonSoft.emissiveNode = celadonRimColor.mul(fresnelRim).mul(0.75)
+
   const matSleeveInner = new THREE.MeshStandardMaterial({
-    color: '#82b0a6',
-    emissive: new THREE.Color('#547e78'),
-    emissiveIntensity: 0.12,
+    color: '#76a49a',
     roughness: 0.68,
     side: THREE.DoubleSide,
   })
-  const matPearl = new THREE.MeshStandardMaterial({
+  const matPearl = new THREE.MeshPhysicalNodeMaterial({
     color: '#faf7f0',
-    emissive: new THREE.Color('#fff4d8'),
-    emissiveIntensity: 0.28,
-    roughness: 0.34,
-    metalness: 0.14,
+    roughness: 0.18,
+    metalness: 0.18,
+    clearcoat: 0.9,
+    clearcoatRoughness: 0.12,
   })
-  const matGold = new THREE.MeshStandardMaterial({
-    color: '#efd692',
-    emissive: new THREE.Color('#ffe49e'),
-    emissiveIntensity: 0.34,
-    roughness: 0.36,
-    metalness: 0.28,
+  matPearl.emissiveNode = vec3(1.0, 0.96, 0.84).mul(0.35).add(celadonRimColor.mul(fresnelRim).mul(0.65))
+
+  // 腰間金邊與頭頂月牙金飾：高金屬反射光澤＋柔和自發光配合 Bloom 泛光
+  const matGold = new THREE.MeshPhysicalNodeMaterial({
+    color: '#f5da84',
+    emissive: new THREE.Color('#ffd870'),
+    emissiveIntensity: 0.82,
+    roughness: 0.16,
+    metalness: 0.94,
+    clearcoat: 0.65,
+    clearcoatRoughness: 0.12,
   })
   const matSkin = new THREE.MeshStandardMaterial({
     color: '#ffe4d6',
-    emissive: new THREE.Color('#f4baa4'),
-    emissiveIntensity: 0.20,
-    roughness: 0.72,
+    emissive: new THREE.Color('#e8a890'),
+    emissiveIntensity: 0.03,
+    roughness: 0.66,
   })
   const matHairSilverBlue = new THREE.MeshStandardMaterial({
-    color: '#cad8e8',
-    emissive: new THREE.Color('#9ab0c8'),
-    emissiveIntensity: 0.22,
-    roughness: 0.78,
-    metalness: 0.04,
+    color: '#c4d4e6',
+    emissive: new THREE.Color('#7a94b4'),
+    emissiveIntensity: 0.04,
+    roughness: 0.68,
+    metalness: 0.06,
   })
   const matHairHighlight = new THREE.MeshStandardMaterial({
-    color: '#d6e3f0',
-    emissive: new THREE.Color('#a6bbd2'),
-    emissiveIntensity: 0.22,
-    roughness: 0.76,
-    metalness: 0.04,
+    color: '#d2e0ee',
+    emissive: new THREE.Color('#8aa4c2'),
+    emissiveIntensity: 0.04,
+    roughness: 0.64,
+    metalness: 0.06,
   })
   const matBrow = new THREE.MeshStandardMaterial({ color: '#9c92a4', roughness: 0.72 })
   const matEyelash = new THREE.MeshStandardMaterial({ color: '#574d5e', roughness: 0.50 })
   const matBlush = new THREE.MeshBasicMaterial({ color: '#f8a8b2', transparent: true, opacity: 0.48 })
   const matNoseDot = new THREE.MeshBasicMaterial({ color: '#f5a59b', transparent: true, opacity: 0.44 })
   const matMouth = new THREE.MeshStandardMaterial({ color: '#d48288', roughness: 0.55 })
-  const matWing = new THREE.MeshStandardMaterial({
+
+  // 2. 動態流光半透明光翼（TSL Shader：由內向外流動星光脈絡＋邊緣柔和漸隱）
+  const uWingGlow = uniform(0.62)
+  const matWing = new THREE.MeshPhysicalNodeMaterial({
     map: wingTex,
     transparent: true,
-    opacity: 0.88,
-    alphaTest: 0.01,
-    emissive: new THREE.Color('#d2f0ff'),
-    emissiveIntensity: 0.38,
-    roughness: 0.24,
+    opacity: 0.85,
+    roughness: 0.18,
     metalness: 0.10,
+    clearcoat: 0.45,
     side: THREE.DoubleSide,
     depthWrite: false,
   })
+  const wingSample = texture(wingTex, uv())
+  const wingRadial = uv().sub(vec2(0.08, 0.5)).length()
+  const veinFlow = sin(wingRadial.mul(22.0).sub(time.mul(3.6)).add(sin(uv().y.mul(14.0)).mul(1.1)))
+    .mul(0.5)
+    .add(0.5)
+  const starVeins = pow(veinFlow, float(3.0))
+  const edgeFade = smoothstep(float(0.99), float(0.78), uv().x)
+    .mul(smoothstep(float(0.01), float(0.12), uv().y))
+    .mul(smoothstep(float(0.99), float(0.88), uv().y))
+  const wingRim = pow(clamp(float(1.0).sub(abs(dot(normalView, positionViewDirection))), 0.0, 1.0), float(2.2))
+
+  matWing.colorNode = wingSample.rgb
+  matWing.emissiveNode = mix(vec3(0.62, 0.92, 1.0), vec3(1.0, 0.94, 0.74), starVeins)
+    .mul(starVeins.mul(1.35).add(wingRim.mul(0.85)).add(0.36))
+    .mul(uWingGlow)
+  matWing.opacityNode = wingSample.a.mul(edgeFade).mul(0.92)
   const matRibbon = new THREE.MeshStandardMaterial({
     map: ribbonTex,
     emissive: new THREE.Color('#c8e8ec'),
@@ -759,6 +813,29 @@ export function createMoonFairyCeladon(): MoonFairyCeladonInstance {
   baseTopDisc.rotation.x = -Math.PI / 2
   baseTopDisc.position.y = 0.0345
   baseGroup.add(baseRim, baseTopDisc)
+
+  // 腳底與地磚之間的柔和接觸陰影（Contact Shadow），徹底消除懸浮感
+  const csCv = document.createElement('canvas')
+  csCv.width = 128
+  csCv.height = 128
+  const csCtx = csCv.getContext('2d')!
+  const csGrad = csCtx.createRadialGradient(64, 64, 12, 64, 64, 62)
+  csGrad.addColorStop(0.0, 'rgba(6, 10, 18, 0.68)')
+  csGrad.addColorStop(0.55, 'rgba(6, 10, 18, 0.34)')
+  csGrad.addColorStop(1.0, 'rgba(6, 10, 18, 0.0)')
+  csCtx.fillStyle = csGrad
+  csCtx.fillRect(0, 0, 128, 128)
+  const csTex = new THREE.CanvasTexture(csCv)
+  csTex.colorSpace = THREE.SRGBColorSpace
+  textures.push(csTex)
+  const contactShadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.32, 1.32),
+    new THREE.MeshBasicMaterial({ map: csTex, transparent: true, depthWrite: false }),
+  )
+  contactShadow.rotation.x = -Math.PI / 2
+  contactShadow.position.y = 0.004
+  baseGroup.add(contactShadow)
+
   root.add(baseGroup)
 
   const body = new THREE.Group()
@@ -1098,6 +1175,22 @@ export function createMoonFairyCeladon(): MoonFairyCeladonInstance {
   leftStar.rotation.y = -0.32
   head.add(leftStar)
 
+  // 徑向漸層星芒點紋理（取代實心圓球粒子，搭配 AdditiveBlending + Bloom 泛光）
+  const starCv = document.createElement('canvas')
+  starCv.width = 64
+  starCv.height = 64
+  const starCtx = starCv.getContext('2d')!
+  const starGrad = starCtx.createRadialGradient(32, 32, 0, 32, 32, 30)
+  starGrad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)')
+  starGrad.addColorStop(0.28, 'rgba(220, 244, 255, 0.85)')
+  starGrad.addColorStop(0.65, 'rgba(150, 215, 255, 0.25)')
+  starGrad.addColorStop(1.0, 'rgba(120, 195, 255, 0.0)')
+  starCtx.fillStyle = starGrad
+  starCtx.fillRect(0, 0, 64, 64)
+  const starPointTex = new THREE.CanvasTexture(starCv)
+  starPointTex.colorSpace = THREE.SRGBColorSpace
+  textures.push(starPointTex)
+
   const particleParent = new THREE.Group()
   particleParent.name = 'Floating_Particles'
   root.add(particleParent)
@@ -1106,14 +1199,21 @@ export function createMoonFairyCeladon(): MoonFairyCeladonInstance {
     const angle = (i / 8) * Math.PI * 2 + 0.42
     const radius = 0.68 + (i % 3) * 0.075
     const py = 0.24 + ((i * 0.19) % 0.72)
-    const pr = 0.013 + (i % 3) * 0.0035
-    const pMat = i % 2 === 0 ? matGold : matPearl
-    const pMesh = new THREE.Mesh(new THREE.SphereGeometry(pr, 8, 6), pMat)
+    const pMat = new THREE.SpriteNodeMaterial({
+      map: starPointTex,
+      color: i % 2 === 0 ? '#ffe59c' : '#a8e4ff',
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      opacity: 0.68,
+    })
+    const pSprite = new THREE.Sprite(pMat)
+    pSprite.scale.setScalar(0.068 + (i % 3) * 0.018)
     const basePos = new THREE.Vector3(Math.cos(angle) * radius, py, Math.sin(angle) * radius)
-    pMesh.position.copy(basePos)
-    particleParent.add(pMesh)
+    pSprite.position.copy(basePos)
+    particleParent.add(pSprite)
     particles.push({
-      mesh: pMesh,
+      mesh: pSprite,
       basePos,
       speed: 1.15 + (i % 4) * 0.24,
       phase: i * 0.85,
@@ -1121,10 +1221,89 @@ export function createMoonFairyCeladon(): MoonFairyCeladonInstance {
     })
   }
 
+  // 較稀疏的星塵保留環繞效果，避免亮點覆蓋臉部與服飾。
+  const STARDUST_COUNT = 110
+  const sdPosArr = new Float32Array(STARDUST_COUNT * 4) // x, y, z, angle
+  const sdMetaArr = new Float32Array(STARDUST_COUNT * 4) // radius, riseSpeed, colorMix, size
+  for (let i = 0; i < STARDUST_COUNT; i += 1) {
+    let n = Math.imul(i + 1, 1597334677) ^ Math.imul(i + 13, 3812015801)
+    n = Math.imul(n ^ (n >>> 16), 2246822519)
+    const h1 = ((n ^ (n >>> 13)) >>> 0) / 4294967296
+    const h2 = (((Math.imul(i + 7, 2246822519) >>> 0) % 10000) / 10000)
+    const h3 = (((Math.imul(i + 29, 1597334677) >>> 0) % 10000) / 10000)
+
+    const ang = h1 * Math.PI * 2
+    const rad = 0.55 + h2 * 0.27
+    const py = 0.08 + h3 * 1.32
+    sdPosArr[i * 4] = Math.cos(ang) * rad
+    sdPosArr[i * 4 + 1] = py
+    sdPosArr[i * 4 + 2] = Math.sin(ang) * rad
+    sdPosArr[i * 4 + 3] = ang
+
+    sdMetaArr[i * 4] = rad
+    sdMetaArr[i * 4 + 1] = 0.18 + h2 * 0.24
+    sdMetaArr[i * 4 + 2] = h3 // 0 = 冰藍, 1 = 淡金
+    sdMetaArr[i * 4 + 3] = 0.018 + h1 * 0.019
+  }
+  const sdPosBuf = instancedArray(sdPosArr, 'vec4')
+  const sdMetaBuf = instancedArray(sdMetaArr, 'vec4')
+  const uSdDt = uniform(1 / 60)
+  const uTrailLocal = uniform(new THREE.Vector3(0, 0, 0))
+
+  const stardustCompute = compute(
+    Fn(() => {
+      const idx = instanceIndex
+      const p = sdPosBuf.element(idx).toVar()
+      const m = sdMetaBuf.element(idx)
+
+      const newAng = p.w.add(m.y.mul(3.2).mul(uSdDt))
+      const newY = p.y.add(m.y.mul(uSdDt))
+      const wrapY = newY.greaterThan(1.42).select(float(0.08), newY)
+      const heightRatio = clamp(wrapY.div(1.42), 0.0, 1.0)
+      const spiralR = m.x.mul(float(1.0).sub(heightRatio.mul(0.28)))
+
+      // 螺旋軌道結合角色移動拖尾偏移
+      const targetX = cos(newAng).mul(spiralR).add(uTrailLocal.x.mul(heightRatio.mul(1.8).add(0.4)))
+      const targetZ = sin(newAng).mul(spiralR).add(uTrailLocal.z.mul(heightRatio.mul(1.8).add(0.4)))
+
+      p.x.assign(mix(p.x, targetX, clamp(uSdDt.mul(9.0), 0.05, 0.6)))
+      p.y.assign(wrapY)
+      p.z.assign(mix(p.z, targetZ, clamp(uSdDt.mul(9.0), 0.05, 0.6)))
+      p.w.assign(newAng)
+
+      sdPosBuf.element(idx).assign(p)
+    })(),
+    STARDUST_COUNT,
+  )
+
+  const sdSpriteMat = new THREE.SpriteNodeMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  })
+  const sdPNode = sdPosBuf.toAttribute()
+  const sdMNode = sdMetaBuf.toAttribute()
+  const sdPulse = sin(time.mul(3.1).add(hash(instanceIndex).mul(6.28))).mul(0.38).add(0.62)
+  const sdFalloff = smoothstep(float(0.5), float(0.0), uv().sub(0.5).length())
+  sdSpriteMat.positionNode = sdPNode.xyz
+  sdSpriteMat.scaleNode = sdMNode.w.mul(sdPulse.mul(0.4).add(0.75))
+  sdSpriteMat.colorNode = mix(color('#9CE0FF'), color('#FFE29A'), sdMNode.z)
+  sdSpriteMat.opacityNode = sdFalloff.mul(sdPulse).mul(0.52)
+
+  const stardustSprite = new THREE.Sprite(sdSpriteMat)
+  stardustSprite.name = 'MoonFairy_WebGPU_Spiral_Stardust'
+  stardustSprite.count = STARDUST_COUNT
+  stardustSprite.frustumCulled = false
+  stardustSprite.visible = true
+  root.add(stardustSprite)
+
+  // 4. 接地光影強化：開啟月華仙子本體實心部件即時投射與接收柔和自陰影
   root.traverse(obj => {
-    if (obj instanceof THREE.Mesh && obj.material !== matWing && obj.material !== matRibbon) {
-      obj.castShadow = obj === robeMesh || obj === hairBack || obj === baseRim
-      obj.receiveShadow = obj === robeMesh || obj === baseRim || obj === baseTopDisc
+    if (obj instanceof THREE.Mesh && obj !== contactShadow && obj.material !== matWing && obj.material !== matRibbon) {
+      const mat = obj.material as THREE.Material
+      const isTransparent = Boolean(mat?.transparent)
+      obj.castShadow = !isTransparent
+      obj.receiveShadow = !isTransparent
     }
   })
 
@@ -1132,13 +1311,52 @@ export function createMoonFairyCeladon(): MoonFairyCeladonInstance {
   let phase = 0
   let bowBlend = 0
   let interactTimer = 0
+  const prevWorldPos = new THREE.Vector3()
+  const curWorldPos = new THREE.Vector3()
+  const invWorldQuat = new THREE.Quaternion()
+  const deltaTrail = new THREE.Vector3()
+  let hasPrevWorld = false
 
   return {
     root,
+    getGpuComputeNodes(dt: number) {
+      if (!stardustSprite.visible) return []
+      uSdDt.value = Math.min(0.05, Math.max(0.001, dt))
+      return [stardustCompute]
+    },
     triggerInteract() {
       interactTimer = 1.0
     },
-    update(dt: number, time: number, speed: number, reducedMotion: boolean, bow = 0) {
+    update(dt: number, time: number, speed: number, reducedMotion: boolean, bow = 0, cameraPos?: THREE.Vector3) {
+      let closeGreetYaw = 0
+      let closeGreetPitch = 0
+      if (cameraPos) {
+        root.getWorldPosition(curWorldPos)
+        const dx = cameraPos.x - curWorldPos.x
+        const dz = cameraPos.z - curWorldPos.z
+        const dist = Math.hypot(dx, dz)
+        if (dist < 4.0 && dist > 0.25) {
+          const worldYaw = Math.atan2(dx, dz)
+          let localYaw = worldYaw - root.rotation.y
+          while (localYaw > Math.PI) localYaw -= Math.PI * 2
+          while (localYaw < -Math.PI) localYaw += Math.PI * 2
+          closeGreetYaw = THREE.MathUtils.clamp(localYaw, -0.34, 0.34)
+          closeGreetPitch = 0.08 + Math.sin(time * 2.8) * 0.03
+        }
+      }
+      // 計算角色移動方向在本地座標下的拖尾向量，傳入 GPU Compute Shader
+      root.getWorldPosition(curWorldPos)
+      if (hasPrevWorld) {
+        deltaTrail.subVectors(prevWorldPos, curWorldPos)
+        root.getWorldQuaternion(invWorldQuat).invert()
+        deltaTrail.applyQuaternion(invWorldQuat)
+        deltaTrail.clampLength(0, 0.35)
+        uTrailLocal.value.lerp(deltaTrail.multiplyScalar(2.4), Math.min(1, dt * 8))
+      } else {
+        hasPrevWorld = true
+      }
+      prevWorldPos.copy(curWorldPos)
+
       const target = THREE.MathUtils.clamp(speed / 3.0, 0, 1)
       walk = THREE.MathUtils.damp(walk, target, 11, dt)
       phase += dt * (4.2 + speed * 2.8)
@@ -1160,7 +1378,8 @@ export function createMoonFairyCeladon(): MoonFairyCeladonInstance {
       body.rotation.z = Math.sin(phase * 0.5) * 0.032 * walk * motion
       body.scale.set(1, 1 + breathe, 1)
 
-      head.rotation.x = bowTilt * 0.82 + Math.sin(time * 1.9 - 0.28) * 0.022 * (1 - walk) * motion
+      head.rotation.x = bowTilt * 0.82 + Math.sin(time * 1.9 - 0.28) * 0.022 * (1 - walk) * motion + closeGreetPitch * (1 - walk)
+      head.rotation.y = THREE.MathUtils.damp(head.rotation.y, closeGreetYaw * (1 - walk), 5.5, dt)
       prayerArmsPivot.rotation.x = -0.24 * k + Math.sin(time * 1.9 - 0.14) * 0.026 * (1 - walk) * motion
 
       for (let i = 0; i < chestRibbons.length; i += 1) {
@@ -1172,11 +1391,11 @@ export function createMoonFairyCeladon(): MoonFairyCeladonInstance {
         sideRibbons[i].rotation.z = Math.sin(time * 1.7 - 0.85 + i * 0.9) * 0.032 * motion * side
       }
 
-      const wingFlap = Math.sin(time * 2.4) * 0.075 * motion + 0.11 * k
+      const wingFlap = Math.sin(time * 2.4) * 0.095 * motion + 0.12 * k
       wingL.rotation.y = Math.PI - 0.34 - wingFlap
       wingR.rotation.y = 0.34 + wingFlap
-      matWing.emissiveIntensity = 0.36 + Math.sin(time * 2.2) * 0.08 * motion + 0.28 * k
-      glowLight.intensity = 0.42 + Math.sin(time * 2.4) * 0.05 * motion + 0.20 * k
+      uWingGlow.value = 0.58 + Math.sin(time * 2.2) * 0.12 * motion + 0.32 * k
+      glowLight.intensity = 0.38 + Math.sin(time * 2.4) * 0.04 * motion + 0.16 * k
 
       const orbitAngle = time * 0.26 * motion
       particleParent.rotation.y = orbitAngle

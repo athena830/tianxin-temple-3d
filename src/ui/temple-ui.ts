@@ -457,12 +457,18 @@ export class TempleUi {
   setWorldTransition(active: boolean, message = ''): void {
     const overlay = this.root.querySelector<HTMLElement>('.world-transition')
     if (!overlay) return
-    overlay.hidden = !active
     const text = overlay.querySelector<HTMLElement>('[data-world-transition]')
     if (text && message) text.textContent = message
     if (active) {
+      overlay.hidden = false
+      window.requestAnimationFrame(() => overlay.classList.add('is-active'))
       this.near(null)
       this.guideTo(null, 0)
+    } else {
+      overlay.classList.remove('is-active')
+      window.setTimeout(() => {
+        if (!overlay.classList.contains('is-active')) overlay.hidden = true
+      }, 540)
     }
   }
 

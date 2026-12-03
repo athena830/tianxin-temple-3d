@@ -472,24 +472,93 @@ export function buildCourtyardWebGpuPavilion(scale = 0.86): CourtyardWebGpuPavil
 
   const podiumTop = 0.45
 
-  // WebGPU NodeMaterials
-  const matGranite = new THREE.MeshStandardNodeMaterial({ color: '#788084', roughness: 0.78, metalness: 0.06 })
-  const matStonePlinth = new THREE.MeshStandardNodeMaterial({ color: '#586268', roughness: 0.72, metalness: 0.08 })
-  const matVermilion = new THREE.MeshStandardNodeMaterial({ color: '#9E241C', roughness: 0.35, metalness: 0.06 })
-  const matDarkWood = new THREE.MeshStandardNodeMaterial({ color: '#3b1d12', roughness: 0.48, metalness: 0.05 })
+  // 程序化 PBR 貼圖（花崗岩石階粗糙起伏、朱紅漆木柱細紋、琉璃瓦釉面微起伏）
+  const makeMicroNoiseTex = (S: number, freqX: number, freqY: number, minVal: number, maxVal: number) => {
+    const cv = document.createElement('canvas')
+    cv.width = S
+    cv.height = S
+    const ctx = cv.getContext('2d')!
+    const img = ctx.createImageData(S, S)
+    for (let y = 0; y < S; y += 1) {
+      for (let x = 0; x < S; x += 1) {
+        const n1 = valueNoise2D(x * freqX, y * freqY)
+        const n2 = valueNoise2D(x * freqX * 2.7 + 17.3, y * freqY * 2.7 + 9.1)
+        const v = Math.round((minVal + (n1 * 0.65 + n2 * 0.35) * (maxVal - minVal)) * 255)
+        const idx = (y * S + x) * 4
+        img.data[idx] = v
+        img.data[idx + 1] = v
+        img.data[idx + 2] = v
+        img.data[idx + 3] = 255
+      }
+    }
+    ctx.putImageData(img, 0, 0)
+    const tex = new THREE.CanvasTexture(cv)
+    tex.wrapS = THREE.RepeatWrapping
+    tex.wrapT = THREE.RepeatWrapping
+    tex.needsUpdate = true
+    return tex
+  }
+
+  const graniteBumpTex = makeMicroNoiseTex(256, 0.14, 0.14, 0.2, 0.95)
+  const graniteRoughTex = makeMicroNoiseTex(256, 0.08, 0.08, 0.62, 0.92)
+  const lacquerBumpTex = makeMicroNoiseTex(256, 0.22, 0.04, 0.35, 0.78)
+  const lacquerRoughTex = makeMicroNoiseTex(256, 0.16, 0.03, 0.24, 0.44)
+  const glazeBumpTex = makeMicroNoiseTex(128, 0.10, 0.10, 0.42, 0.62)
+
+  // WebGPU PBR NodeMaterials（強化琉璃瓦清漆釉面高光、朱紅漆木紋與花崗岩石階微粗糙度）
+  const matGranite = new THREE.MeshStandardNodeMaterial({
+    color: '#788084',
+    roughness: 1.0,
+    roughnessMap: graniteRoughTex,
+    bumpMap: graniteBumpTex,
+    bumpScale: 0.035,
+    metalness: 0.06,
+  })
+  const matStonePlinth = new THREE.MeshStandardNodeMaterial({
+    color: '#586268',
+    roughness: 0.95,
+    roughnessMap: graniteRoughTex,
+    bumpMap: graniteBumpTex,
+    bumpScale: 0.03,
+    metalness: 0.08,
+  })
+  const matVermilion = new THREE.MeshPhysicalNodeMaterial({
+    color: '#9E241C',
+    roughness: 1.0,
+    roughnessMap: lacquerRoughTex,
+    bumpMap: lacquerBumpTex,
+    bumpScale: 0.022,
+    metalness: 0.06,
+    clearcoat: 0.58,
+    clearcoatRoughness: 0.22,
+  })
+  const matDarkWood = new THREE.MeshPhysicalNodeMaterial({
+    color: '#3b1d12',
+    roughness: 0.46,
+    bumpMap: lacquerBumpTex,
+    bumpScale: 0.018,
+    metalness: 0.05,
+    clearcoat: 0.32,
+    clearcoatRoughness: 0.35,
+  })
   const matTeak = new THREE.MeshPhysicalNodeMaterial({
     color: '#4A2511',
-    roughness: 0.42,
-    clearcoat: 0.5,
-    clearcoatRoughness: 0.25,
+    roughness: 0.38,
+    bumpMap: lacquerBumpTex,
+    bumpScale: 0.014,
+    clearcoat: 0.62,
+    clearcoatRoughness: 0.20,
   })
   const matGlazedTile = new THREE.MeshPhysicalNodeMaterial({
     color: '#1B4D3E',
-    roughness: 0.24,
-    clearcoat: 0.8,
-    clearcoatRoughness: 0.14,
+    roughness: 0.16,
+    metalness: 0.16,
+    clearcoat: 0.95,
+    clearcoatRoughness: 0.08,
+    bumpMap: glazeBumpTex,
+    bumpScale: 0.014,
   })
-  const matBronzeGold = new THREE.MeshStandardNodeMaterial({ color: '#d8ad56', metalness: 0.92, roughness: 0.26 })
+  const matBronzeGold = new THREE.MeshStandardNodeMaterial({ color: '#dfb55c', metalness: 0.92, roughness: 0.22 })
 
   const graniteGeos: THREE.BufferGeometry[] = []
   const plinthGeos: THREE.BufferGeometry[] = []
@@ -615,11 +684,20 @@ export function buildCourtyardWebGpuPavilion(scale = 0.86): CourtyardWebGpuPavil
   tileInstanced.instanceMatrix.needsUpdate = true
   group.add(tileInstanced)
 
-  // 正面「天心仙姑」金字深框匾額
+  // 正面「天心仙姑」金字深框匾額（金字微自發光以承接柔和 TSL Bloom 泛光）
   const plaqueTex = createPlaqueTexture('天心仙姑')
-  const plaqueMat = new THREE.MeshStandardNodeMaterial({ map: plaqueTex, roughness: 0.35, metalness: 0.15 })
+  const plaqueMat = new THREE.MeshStandardNodeMaterial({
+    map: plaqueTex,
+    emissiveMap: plaqueTex,
+    emissive: new THREE.Color('#f5c85c'),
+    emissiveIntensity: 0.78,
+    roughness: 0.32,
+    metalness: 0.22,
+  })
   const plaqueBox = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.52, 0.08), matDarkWood)
   plaqueBox.position.set(0, podiumTop + colH - 0.14, colRadius * Math.cos(Math.PI / 8) + 0.12)
+  plaqueBox.castShadow = true
+  plaqueBox.receiveShadow = true
   const plaqueFace = new THREE.Mesh(new THREE.PlaneGeometry(1.52, 0.44), plaqueMat)
   plaqueFace.position.set(0, podiumTop + colH - 0.14, colRadius * Math.cos(Math.PI / 8) + 0.165)
   group.add(plaqueBox, plaqueFace)
@@ -741,10 +819,34 @@ export function buildCourtyardWebGpuPavilion(scale = 0.86): CourtyardWebGpuPavil
     lanterns.push({ pivot, angleX: 0, angleZ: 0, velX: 0, velZ: 0, phase: i * 0.9 })
   }
 
-  // 7. 亭內暖金色點光源
-  const centerLight = new THREE.PointLight('#FFAA44', 3.4, 11, 1.5)
-  centerLight.position.set(0, 3.15, tableZ)
+  // 7. 問事亭專屬 2048×2048 高解析度陰影光源（緊密包覆亭身與三階石梯，讓柱影與屋簷陰影清晰落地）
+  const hdShadowLight = new THREE.DirectionalLight('#ffd89c', 1.25)
+  hdShadowLight.name = 'Pavilion_HD_Shadow_Light'
+  hdShadowLight.position.set(5.6, 9.6, 6.4)
+  hdShadowLight.castShadow = true
+  hdShadowLight.shadow.mapSize.set(2048, 2048)
+  hdShadowLight.shadow.camera.near = 1.0
+  hdShadowLight.shadow.camera.far = 26.0
+  hdShadowLight.shadow.camera.left = -6.2
+  hdShadowLight.shadow.camera.right = 6.2
+  hdShadowLight.shadow.camera.top = 6.2
+  hdShadowLight.shadow.camera.bottom = -6.2
+  hdShadowLight.shadow.bias = -0.0004
+  hdShadowLight.shadow.normalBias = 0.02
+  const shadowTarget = new THREE.Object3D()
+  shadowTarget.position.set(0, 1.1, 0)
+  group.add(shadowTarget)
+  hdShadowLight.target = shadowTarget
+  group.add(hdShadowLight)
+
+  // 7B. 亭內與屋簷下局部暖橘色區域補光（短距離高衰減，僅聚焦象棋桌、仙姑與石階，不影響遠處廣場亮度）
+  const centerLight = new THREE.PointLight('#FF9B3D', 4.2, 8.2, 1.9)
+  centerLight.position.set(0, 2.55, tableZ)
   group.add(centerLight)
+
+  const eaveFillLight = new THREE.PointLight('#FFA648', 2.6, 6.8, 2.0)
+  eaveFillLight.position.set(0, 3.05, 3.35)
+  group.add(eaveFillLight)
 
   // 8. 亭後弧形翠竹叢（14 竿 TSL 微風頂點擺動，緊貼亭後側不侵佔廟埕步道）
   const createBambooMat = (hex: string, roughness: number, doubleSide: boolean) => {
@@ -872,15 +974,15 @@ export function createTempleGpuAuraParticles(count = 1500): TempleGpuAuraSystem 
     let x: number
     let y: number
     let z: number
-    if (i < count * 0.42) {
-      // 42% 環繞天心仙姑問事亭 (-12, 0, 30)
+    if (i < count * 0.62) {
+      // 62% 高密度聚焦環繞天心仙姑問事亭 (-12, 0, 30) 與台階周圍，營造微光靈氣氛圍
       const a = h1 * Math.PI * 2
-      const r = 1.6 + h2 * 7.2
+      const r = 1.3 + h2 * 5.2
       x = -12 + Math.cos(a) * r
-      y = 0.45 + h3 * 5.8
+      y = 0.45 + h3 * 5.2
       z = 30 + Math.sin(a) * r
     } else {
-      // 58% 均勻飄浮於玉皇宮前庭與參拜石板道
+      // 38% 柔和點綴玉皇宮前庭與參拜石板道
       x = (h1 - 0.5) * 40
       y = 0.5 + h3 * 6.8
       z = 4 + h2 * 42
