@@ -135,7 +135,7 @@ function createGraniteBundle(
   cols = 4,
   rows = 4,
 ): TextureBundle {
-  const s = 512
+  const s = 256
   const { canvas: dc, ctx: d } = makeCanvas(s, s)
   const { canvas: hc, ctx: h } = makeCanvas(s, s)
   const { canvas: rc, ctx: r } = makeCanvas(s, s)
@@ -201,7 +201,7 @@ function createGraniteBundle(
 
 /** 2. 朱紅漆木柱／深色木構 PBR 貼圖（細膩縱向木紋、溫潤生漆緞面光澤） */
 function createLacqueredWoodBundle(baseHex: string, grainHex: string, seed: number): TextureBundle {
-  const s = 512
+  const s = 256
   const { canvas: dc, ctx: d } = makeCanvas(s, s)
   const { canvas: hc, ctx: h } = makeCanvas(s, s)
   const { canvas: rc, ctx: r } = makeCanvas(s, s)
@@ -248,7 +248,7 @@ function createLacqueredWoodBundle(baseHex: string, grainHex: string, seed: numb
 
 /** 3. 琉璃筒瓦／板瓦屋面 PBR 貼圖（立體圓筒瓦隴、橫向疊瓦陰影與釉面高光） */
 function createGlazedRoofTileBundle(seed = 303): TextureBundle {
-  const s = 512
+  const s = 256
   const { canvas: dc, ctx: d } = makeCanvas(s, s)
   const { canvas: hc, ctx: h } = makeCanvas(s, s)
   const { canvas: rc, ctx: r } = makeCanvas(s, s)
@@ -326,7 +326,7 @@ function createMetallicBundle(
   seed: number,
   isGold: boolean,
 ): TextureBundle {
-  const s = 512
+  const s = 256
   const { canvas: dc, ctx: d } = makeCanvas(s, s)
   const { canvas: hc, ctx: h } = makeCanvas(s, s)
   const { canvas: rc, ctx: r } = makeCanvas(s, s)

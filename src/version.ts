@@ -1,2 +1,2 @@
-/** VER 3.75.98 — 市集服務台圖示（service-desk-icons.webp）與手機／桌機背景 WebP 試點驗證。 */
-export const APP_VERSION = 'VER 3.75.98'
+/** VER 3.75.99 — 首頁秒開快載、WebGL2 穩定降級與動態光源池優化、PBR 貼圖輕量化。 */
+export const APP_VERSION = 'VER 3.75.99'

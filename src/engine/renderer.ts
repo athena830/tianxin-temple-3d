@@ -50,7 +50,11 @@ export class Renderer {
       typeof navigator !== 'undefined' &&
       Boolean((navigator as Navigator & { gpu?: unknown }).gpu)
 
-    if (isIOS || !hasNavGpu) {
+    const webgpuOptIn =
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('webgpu') === '1'
+
+    if (isIOS || !hasNavGpu || !webgpuOptIn) {
       this.gl = new THREE.WebGLRenderer({
         canvas,
         antialias: this.preset.antialias,
@@ -66,9 +70,27 @@ export class Renderer {
     this.gl.outputColorSpace = THREE.SRGBColorSpace
     this.gl.toneMapping = THREE.ACESFilmicToneMapping
     this.gl.toneMappingExposure = 1
-    this.gl.shadowMap.type = THREE.PCFSoftShadowMap
+    this.gl.shadowMap.type = THREE.PCFShadowMap
     this.applyQuality(quality)
     window.addEventListener('resize', () => this.resize())
+  }
+
+  private fallbackToClassicWebGL(reason: string): void {
+    console.warn(`[Renderer] ${reason}，自動切換至穩定 WebGLRenderer 相容模式。`)
+    try {
+      this.gl.dispose()
+    } catch { /* ignore dispose error on partially initialized WebGPU renderer */ }
+    this.gl = new THREE.WebGLRenderer({
+      canvas: this.canvas,
+      antialias: this.preset.antialias,
+      powerPreference: 'high-performance',
+    })
+    this.gl.outputColorSpace = THREE.SRGBColorSpace
+    this.gl.toneMapping = THREE.ACESFilmicToneMapping
+    this.gl.toneMappingExposure = 1
+    this.gl.shadowMap.type = THREE.PCFShadowMap
+    this.applyQuality(this.currentQuality)
+    this._isWebGPU = false
   }
 
   get isWebGPU(): boolean {
@@ -87,28 +109,47 @@ export class Renderer {
    * 檢核 navigator.gpu 並完成 WebGPURenderer 非同步初始化。
    * 必須在任何 render() 或 compileAsync() 呼叫前執行。
    */
-  async init(): Promise<{ isWebGPU: boolean }> {
+  async init(timeoutMs = 3500): Promise<{ isWebGPU: boolean }> {
     if (this.ready) return { isWebGPU: this._isWebGPU }
+
+    const withTimeout = <T>(p: Promise<T>, ms: number, label: string): Promise<T> =>
+      Promise.race([
+        p,
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`${label} timeout (${ms}ms)`)), ms)),
+      ])
 
     if (this.gl instanceof THREE.WebGLRenderer) {
       this._isWebGPU = false
     } else {
       const navGpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }).gpu
+      let adapterOk = false
       if (!navGpu) {
-        console.warn('[Renderer] navigator.gpu 不可用，將退回相容後端。')
+        this.fallbackToClassicWebGL('navigator.gpu 不可用')
       } else {
         try {
-          const adapter = await navGpu.requestAdapter()
-          if (!adapter) {
-            console.warn('[Renderer] 無法取得 WebGPU GPUAdapter，將退回相容後端。')
+          const adapter = await withTimeout(navGpu.requestAdapter(), Math.min(timeoutMs, 2500), 'requestAdapter')
+          if (adapter) {
+            adapterOk = true
+          } else {
+            this.fallbackToClassicWebGL('無法取得 WebGPU GPUAdapter')
           }
         } catch (err) {
-          console.warn('[Renderer] navigator.gpu.requestAdapter() 檢核異常：', err)
+          this.fallbackToClassicWebGL(`requestAdapter 異常或逾時 (${String((err as Error)?.message ?? err)})`)
         }
       }
-      await this.gl.init()
-      const backend = (this.gl as WebGPURenderer).backend as { isWebGPUBackend?: boolean } | undefined
-      this._isWebGPU = backend?.isWebGPUBackend === true
+
+      if (adapterOk && !(this.gl instanceof THREE.WebGLRenderer)) {
+        try {
+          await withTimeout(this.gl.init(), timeoutMs, 'WebGPURenderer.init')
+          const backend = (this.gl as WebGPURenderer).backend as { isWebGPUBackend?: boolean } | undefined
+          this._isWebGPU = backend?.isWebGPUBackend === true
+          if (!this._isWebGPU) {
+            this.fallbackToClassicWebGL('WebGPURenderer 未啟用原生 WebGPU 後端')
+          }
+        } catch (err) {
+          this.fallbackToClassicWebGL(`WebGPURenderer.init 失敗或逾時 (${String((err as Error)?.message ?? err)})`)
+        }
+      }
     }
 
     this.ready = true
@@ -319,11 +360,14 @@ export class Renderer {
     }
   }
 
-  async compileAsync(scene: THREE.Scene, camera: THREE.Camera): Promise<void> {
+  async compileAsync(scene: THREE.Scene, camera: THREE.Camera, timeoutMs = 1500): Promise<void> {
     if (!this.ready || !this._isWebGPU) return
     this.sanitizeSceneForWebGPU(scene)
     if (typeof (this.gl as WebGPURenderer).compileAsync === 'function') {
-      await (this.gl as WebGPURenderer).compileAsync(scene, camera)
+      await Promise.race([
+        (this.gl as WebGPURenderer).compileAsync(scene, camera),
+        new Promise<void>(resolve => setTimeout(resolve, timeoutMs)),
+      ])
     }
   }
 
@@ -362,8 +406,7 @@ export class Renderer {
   }
 
   private updateWebGpuLightPool(scene: THREE.Scene, camera: THREE.Camera): void {
-    if (!this._isWebGPU) return
-    const POOL_SIZE = 8
+    const POOL_SIZE = this._isWebGPU ? 8 : (this.currentQuality === 'high' ? 8 : 4)
     let entry = this.lightPools.get(scene)
     const now = performance.now()
     if (!entry) {
