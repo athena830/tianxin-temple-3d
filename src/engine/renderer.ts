@@ -13,6 +13,13 @@ export const QUALITY_PRESETS: Record<Quality, Preset> = {
 
 /** Pick a starting quality from device hints; the player can override it in Settings. */
 export function suggestQuality(): Quality {
+  if (typeof window !== 'undefined') {
+    const isMobileLike =
+      window.innerWidth < 820 ||
+      (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) ||
+      (typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent))
+    if (isMobileLike) return 'low'
+  }
   return 'medium'
 }
 
@@ -406,7 +413,7 @@ export class Renderer {
   }
 
   private updateWebGpuLightPool(scene: THREE.Scene, camera: THREE.Camera): void {
-    const POOL_SIZE = this._isWebGPU ? 8 : (this.currentQuality === 'high' ? 8 : 4)
+    const POOL_SIZE = this._isWebGPU ? 8 : (this.currentQuality === 'high' ? 8 : this.currentQuality === 'low' ? 2 : 4)
     let entry = this.lightPools.get(scene)
     const now = performance.now()
     if (!entry) {

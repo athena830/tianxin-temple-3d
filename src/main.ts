@@ -544,13 +544,18 @@ async function boot(): Promise<void> {
           },
         })
         g.mode = 'select'
-        loop.start()
         bootState = 'ready'
         timings.coreReadyMs = Math.round(performance.now() - bootStart)
         ui.setTitleBootState('ready')
         if (pendingBegin) {
           enterSelectIfReady()
         }
+        // 先讓瀏覽器完成選角頁／首頁重繪，再啟動 3D 渲染迴圈，避免首幀著色器編譯卡住介面切換
+        window.requestAnimationFrame(() => {
+          window.setTimeout(() => {
+            loop?.start()
+          }, 30)
+        })
         return true
       } catch (err) {
         console.error('[Temple] Core game init failed:', err)

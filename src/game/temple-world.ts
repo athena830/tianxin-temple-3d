@@ -3025,56 +3025,65 @@ export class TempleWorld {
     return root
   }
 
-  /** 將大殿主祀觀世音菩薩載入為 3D 立體模型（guanyin-statue.glb）。 */
+  /** 將大殿主祀觀世音菩薩載入為 3D 立體模型（guanyin-statue.glb），延後至首幀完成後非同步掛載。 */
   private loadMainGuanyin3D(root: THREE.Group): void {
-    new GLTFLoader().load(
-      guanyinModelUrl,
-      gltf => {
-        const model = gltf.scene
-        const rawBounds = new THREE.Box3().setFromObject(model)
-        const rawSize = rawBounds.getSize(new THREE.Vector3())
-        if (!Number.isFinite(rawSize.y) || rawSize.y <= 0.01) {
-          console.warn('大殿觀音 3D 模型尺寸無效。')
-          return
-        }
-
-        const targetHeight = 2.85
-        model.scale.setScalar(targetHeight / rawSize.y)
-        const scaledBounds = new THREE.Box3().setFromObject(model)
-        const center = scaledBounds.getCenter(new THREE.Vector3())
-        model.position.set(-center.x, -scaledBounds.min.y, -center.z)
-        model.name = 'main-guanyin-3d'
-
-        model.traverse(obj => {
-          if (!(obj instanceof THREE.Mesh)) return
-          obj.castShadow = true
-          obj.receiveShadow = true
-          const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
-          for (const m of mats) {
-            if (m instanceof THREE.MeshStandardMaterial) {
-              m.metalness = Math.min(m.metalness, 0.3)
-              m.roughness = Math.max(m.roughness, 0.45)
-              m.side = THREE.DoubleSide
-            } else if (m) {
-              m.side = THREE.DoubleSide
-            }
+    const startLoad = () => {
+      if (!root.parent) return
+      new GLTFLoader().load(
+        guanyinModelUrl,
+        gltf => {
+          if (!root.parent) return
+          const model = gltf.scene
+          const rawBounds = new THREE.Box3().setFromObject(model)
+          const rawSize = rawBounds.getSize(new THREE.Vector3())
+          if (!Number.isFinite(rawSize.y) || rawSize.y <= 0.01) {
+            console.warn('大殿觀音 3D 模型尺寸無效。')
+            return
           }
-        })
 
-        const holder = new THREE.Group()
-        holder.name = 'main-guanyin-3d-holder'
-        // Model's authored front faces +X; rotate -90 deg so Guanyin faces +Z (the hall & worshippers).
-        holder.rotation.y = -Math.PI / 2
-        // Keep the 3D statue clear of the carved centre-niche back panel behind it.
-        holder.position.z = 0.38
-        holder.add(model)
-        root.add(holder)
-      },
-      undefined,
-      err => {
-        console.warn('大殿觀音 3D 模型載入失敗。', err)
-      },
-    )
+          const targetHeight = 2.85
+          model.scale.setScalar(targetHeight / rawSize.y)
+          const scaledBounds = new THREE.Box3().setFromObject(model)
+          const center = scaledBounds.getCenter(new THREE.Vector3())
+          model.position.set(-center.x, -scaledBounds.min.y, -center.z)
+          model.name = 'main-guanyin-3d'
+
+          model.traverse(obj => {
+            if (!(obj instanceof THREE.Mesh)) return
+            obj.castShadow = true
+            obj.receiveShadow = true
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
+            for (const m of mats) {
+              if (m instanceof THREE.MeshStandardMaterial) {
+                m.metalness = Math.min(m.metalness, 0.3)
+                m.roughness = Math.max(m.roughness, 0.45)
+                m.side = THREE.DoubleSide
+              } else if (m) {
+                m.side = THREE.DoubleSide
+              }
+            }
+          })
+
+          const holder = new THREE.Group()
+          holder.name = 'main-guanyin-3d-holder'
+          // Model's authored front faces +X; rotate -90 deg so Guanyin faces +Z (the hall & worshippers).
+          holder.rotation.y = -Math.PI / 2
+          // Keep the 3D statue clear of the carved centre-niche back panel behind it.
+          holder.position.z = 0.38
+          holder.add(model)
+          root.add(holder)
+        },
+        undefined,
+        err => {
+          console.warn('大殿觀音 3D 模型載入失敗。', err)
+        },
+      )
+    }
+    if (typeof window !== 'undefined') {
+      window.setTimeout(startLoad, 2000)
+    } else {
+      startLoad()
+    }
   }
 
   /**

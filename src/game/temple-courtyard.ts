@@ -813,7 +813,10 @@ export class FrontCourtyard {
     loader.load('./assets/tianxin-fairy.webp', applyFairy)
 
     // Keep the original standee until the model has loaded successfully.
-    new GLTFLoader().load(fairyModelUrl, gltf => {
+    // 延後 1.5 秒再非同步載入 3D 仙姑模型，避免啟動初期與核心 JS/首幀搶佔頻寬與 GPU 上傳
+    const startLoadFairy = () => {
+      if (mesh.parent !== this.c.scene) return
+      new GLTFLoader().load(fairyModelUrl, gltf => {
       const discardModel = () => {
         const scratch = new THREE.Scene()
         scratch.add(gltf.scene)
@@ -849,6 +852,12 @@ export class FrontCourtyard {
       this.c.scene.add(model)
       mesh.visible = false
     }, undefined, error => console.warn('仙姑模型載入失敗，保留原有立繪。', error))
+    }
+    if (typeof window !== 'undefined') {
+      window.setTimeout(startLoadFairy, 1500)
+    } else {
+      startLoadFairy()
+    }
   }
 
   private lotusPot(x: number, z: number): void {
