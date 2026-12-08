@@ -3615,18 +3615,24 @@ export class TempleUi {
 
         const posIndexNames = ['中宮・主位', '左方・客方', '右方・主方', '上方・天時', '下方・地利']
 
-        const formationsHtml = gua.analysis.formations.length > 0
-          ? gua.analysis.formations.map(f => `
-              <div class="formation-item">
-                <div class="formation-item-title">🔮 ${esc(f.name)}</div>
-                <div class="formation-item-desc">${esc(f.description)}</div>
-              </div>
-            `).join('')
-          : `
-              <div class="formation-item">
-                <div class="formation-item-desc">${esc(gua.summary)}</div>
-              </div>
-            `
+        const formationNames = gua.analysis.formations.map(f => f.name)
+        const formationsHtml = `
+          <div class="formation-item formation-lock-card">
+            ${formationNames.length > 0
+              ? `<div class="formation-tags-row">${formationNames.map(n => `<span class="formation-name-chip">🔮 ${esc(n)}</span>`).join('')}</div>`
+              : `<div class="formation-tags-row"><span class="formation-name-chip">🔮 ${esc(gua.patternName)}</span></div>`
+            }
+            <p class="formation-lock-desc">
+              ${formationNames.length > 0
+                ? `此卦顯現【${esc(formationNames.join('・'))}】之象，格局背後的深層因果、流時轉折與化解做法，需結合您的實際處境細緻拆解。`
+                : `此卦呈【${esc(gua.patternName)}】之勢，深層脈絡與可行方向需結合您的實際處境細緻拆解。`
+              }
+            </p>
+            <div class="formation-lock-actions">
+              <button type="button" class="btn small primary" data-act="open-services">✨ 預約天心仙姑 LINE 一對一詳解</button>
+            </div>
+          </div>
+        `
 
         const recordsHtml = gua.analysis.records.length > 0
           ? `
@@ -3673,7 +3679,7 @@ export class TempleUi {
             </div>
 
             <div class="result-formations-section">
-              <h4 class="section-title">仙姑格局詳解</h4>
+              <h4 class="section-title">仙姑格局感應</h4>
               ${formationsHtml}
             </div>
 

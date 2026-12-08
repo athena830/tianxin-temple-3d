@@ -11955,3 +11955,42 @@ body.is-moon-meditation-open .dev-avatar-switcher {
   color: #ff9c8f;
   font-weight: 600;
 }
+
+/* 方案 A：仙姑格局感應（僅顯示格局名稱標籤＋LINE 深度解卦引導卡） */
+.formation-lock-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(66, 36, 98, 0.45), rgba(38, 24, 58, 0.55));
+  border: 1px solid rgba(235, 198, 128, 0.36);
+}
+.formation-tags-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.formation-name-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #fbe6b8;
+  background: rgba(235, 198, 128, 0.16);
+  border: 1px solid rgba(235, 198, 128, 0.42);
+}
+.formation-lock-desc {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.65;
+  color: rgba(250, 242, 232, 0.88);
+}
+.formation-lock-actions {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 2px;
+}
