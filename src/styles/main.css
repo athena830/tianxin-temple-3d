@@ -11636,7 +11636,7 @@ body.is-moon-meditation-open .hud-top {
 /* 開發期造型即時選擇器（輕量化、不遮擋主畫面，支援玉皇宮與靈光市集） */
 .dev-avatar-switcher {
   position: fixed;
-  top: 62px;
+  top: calc(112px + var(--safe-t, 0px));
   right: 16px;
   z-index: 165;
   display: flex;
@@ -11644,6 +11644,12 @@ body.is-moon-meditation-open .hud-top {
   align-items: flex-end;
   gap: 6px;
   pointer-events: auto;
+}
+
+@media (max-width: 1180px) and (min-width: 721px) {
+  .dev-avatar-switcher {
+    top: calc(136px + var(--safe-t, 0px));
+  }
 }
 
 .dev-avatar-toggle {
@@ -11726,8 +11732,12 @@ body.is-moon-meditation-open .dev-avatar-switcher {
 
 @media (max-width: 720px) {
   .dev-avatar-switcher {
-    top: 64px;
+    top: calc(82px + var(--safe-t, 0px));
     right: 12px;
+  }
+
+  .hud-top.is-menu-expanded ~ .dev-avatar-switcher {
+    display: none;
   }
 
   .dev-avatar-toggle {
@@ -11778,3 +11788,170 @@ body.is-moon-meditation-open .dev-avatar-switcher {
 
 
 
+
+/* P1/P2 Human Design & Ziwei input validation, snapshot & 390px readability */
+.hd-adopted-snapshot,
+.hd-stale-banner,
+.hd-dst-ambiguous,
+.hd-tz-conflict,
+.ziwei-late-zi-note {
+  margin: 10px 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.hd-adopted-snapshot {
+  background: rgba(255, 245, 218, 0.08);
+  border: 1px solid rgba(236, 200, 128, 0.36);
+}
+
+.hd-adopted-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 8px;
+  color: #ffe3a3;
+}
+
+.hd-adopted-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 8px 12px;
+}
+
+.hd-adopted-grid small {
+  display: block;
+  font-size: 11px;
+  opacity: 0.78;
+}
+
+.hd-adopted-grid b {
+  display: block;
+  font-size: 13px;
+  word-break: break-word;
+}
+
+.hd-stale-banner,
+.hd-tz-conflict,
+.hd-dst-ambiguous {
+  background: rgba(180, 56, 44, 0.22);
+  border: 1px solid rgba(255, 138, 122, 0.65);
+  color: #ffe9e4;
+}
+
+.hd-stale-echo {
+  margin-top: 6px;
+  font-size: 12px;
+  opacity: 0.92;
+  word-break: break-word;
+}
+
+.hd-field-error {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: #ff9c8f;
+  font-weight: 600;
+}
+
+.hd-tz-label-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hd-tz-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.hd-tz-badge.is-auto {
+  background: rgba(82, 183, 136, 0.22);
+  color: #9be8c2;
+  border: 1px solid rgba(82, 183, 136, 0.45);
+}
+
+.hd-tz-badge.is-manual {
+  background: rgba(242, 201, 107, 0.22);
+  color: #ffe59e;
+  border: 1px solid rgba(242, 201, 107, 0.45);
+}
+
+.hd-tz-badge.is-unconfirmed {
+  background: rgba(255, 122, 107, 0.25);
+  color: #ffb8ae;
+  border: 1px solid rgba(255, 122, 107, 0.55);
+}
+
+.hd-dst-options,
+.hd-tz-conflict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.hd-dst-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.hd-details-accordion {
+  margin-top: 12px;
+  border: 1px solid rgba(236, 200, 128, 0.28);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: rgba(20, 16, 30, 0.35);
+}
+
+.hd-details-accordion > summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #ffe3a3;
+}
+
+.hd-details-body {
+  margin-top: 12px;
+}
+
+.ziwei-late-zi-note {
+  background: rgba(242, 201, 107, 0.14);
+  border: 1px solid rgba(242, 201, 107, 0.38);
+  color: #ffeab8;
+}
+
+@media (max-width: 480px) {
+  .ro-hd-result,
+  .hd-blueprint-card,
+  .hd-blueprint-viewport,
+  .hd-blueprint-img,
+  .ro-hd-cards-grid {
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .ro-hd-cards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+
+.title-boot-status {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: rgba(246, 224, 174, 0.85);
+}
+
+.title-boot-status.is-error {
+  color: #ff9c8f;
+  font-weight: 600;
+}

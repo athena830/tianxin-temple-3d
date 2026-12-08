@@ -1244,9 +1244,32 @@ export class NpcInstance {
     }
   }
 
+  private farTick = 0
+  private farAccumDt = 0
+
   update(dt: number, time: number, playerPos: THREE.Vector3, camera?: THREE.Camera): void {
     if (this.lifecycle === 'dormant') {
       return
+    }
+
+    const dxP = this.pos.x - playerPos.x
+    const dzP = this.pos.z - playerPos.z
+    const distSq = dxP * dxP + dzP * dzP
+    // Far-distance AI & animation throttling (> 32m): accumulate dt and step every 3rd frame
+    if (distSq > 32 * 32) {
+      this.farAccumDt += dt
+      this.farTick += 1
+      if (this.farTick % 3 !== 0) {
+        if (this.bubble.isSpeaking || this.bubble.mesh.visible) {
+          this.bubble.update(this.pos, dt, time, camera)
+        }
+        return
+      }
+      dt = this.farAccumDt
+      this.farAccumDt = 0
+    } else if (this.farAccumDt > 0) {
+      dt += this.farAccumDt
+      this.farAccumDt = 0
     }
 
     // 香客在宮廟漫步參拜時效倒數，時間到自然動身步向山門出廟
@@ -1264,13 +1287,16 @@ export class NpcInstance {
     }
 
     this.lastPlayerPos.copy(playerPos)
-    this.bubble.update(this.pos, dt, time, camera)
+    // 頭頂對話框按需更新：僅於正在說話或泡泡可見時更新
+    if (this.bubble.isSpeaking || this.bubble.mesh.visible) {
+      this.bubble.update(this.pos, dt, time, camera)
+    }
 
     if (this.speechCooldown > 0) this.speechCooldown -= dt
     if (this.approachCooldown > 0) this.approachCooldown -= dt
 
     // 1. 善信玩家靠近問候機制 (Proximity Interaction)
-    const distToPlayer = this.pos.distanceTo(playerPos)
+    const distToPlayer = Math.sqrt(distSq)
     if (distToPlayer < 3.2 && this.approachCooldown <= 0 && !this.bubble.isSpeaking && this.state !== 'worship' && this.lifecycle === 'active') {
       this.say('approach')
       this.approachCooldown = 22.0
@@ -1375,35 +1401,78 @@ export class NpcManager {
   readonly npcs: NpcInstance[] = []
   onSpeak?: (speaker: string, text: string) => void
 
+  private pendingDefs: NpcConfig[] = []
   private spawnCooldown = 5.0
   private readonly TARGET_MIN = 5
   private readonly TARGET_MAX = 8
+  private updateSamples = 0
+  private updateTotalMs = 0
 
   constructor(private readonly scene: THREE.Scene) {
-    // 1. 預先建立全部 20 位 NPC 實例與世界空間泡泡
-    for (const def of NPC_DEFINITIONS) {
-      const npc = new NpcInstance(def)
-      npc.onSpeak = (speaker, text) => this.onSpeak?.(speaker, text)
-      this.npcs.push(npc)
-      this.scene.add(npc.root)
-      this.scene.add(npc.bubble.mesh)
-      npc.despawn()
-    }
-
-    // 2. 開局隨機挑選 6 位 NPC 預先就位在宮廟各神殿前參拜，其餘均由大門進出
-    const shuffled = this.npcs.slice().sort(() => Math.random() - 0.5)
-    const initialCount = 6
+    const t0 = typeof performance !== 'undefined' ? performance.now() : 0
+    // 保留全部 39 位 NPC 定義：開局先即時建立 6 位在場香客，其餘 33 位分批背景建立，避免啟動阻塞
+    const shuffledDefs = NPC_DEFINITIONS.slice().sort(() => Math.random() - 0.5)
+    const initialCount = Math.min(6, shuffledDefs.length)
     for (let i = 0; i < initialCount; i += 1) {
-      const npc = shuffled[i]
+      const npc = this.instantiateNpc(shuffledDefs[i])
       const wp = TEMPLE_WAYPOINTS[i % TEMPLE_WAYPOINTS.length]
       const startP = wp.pos.clone()
       startP.x += (Math.random() - 0.5) * 2.0
       startP.z += (Math.random() - 0.5) * 2.0
       npc.spawn(startP, Math.random() * Math.PI * 2, true)
     }
+    this.pendingDefs = shuffledDefs.slice(initialCount)
+    const initMs = typeof performance !== 'undefined' ? Math.round((performance.now() - t0) * 100) / 100 : 0
+    this.publishMetrics(initMs, initialCount)
+    this.scheduleBatchBuild()
+  }
+
+  private instantiateNpc(def: NpcConfig): NpcInstance {
+    const npc = new NpcInstance(def)
+    npc.onSpeak = (speaker, text) => this.onSpeak?.(speaker, text)
+    this.npcs.push(npc)
+    this.scene.add(npc.root)
+    this.scene.add(npc.bubble.mesh)
+    npc.despawn()
+    return npc
+  }
+
+  private scheduleBatchBuild(): void {
+    if (typeof window === 'undefined' || this.pendingDefs.length === 0) return
+    const buildChunk = () => {
+      const batchSize = 3
+      for (let i = 0; i < batchSize && this.pendingDefs.length > 0; i += 1) {
+        const def = this.pendingDefs.shift()!
+        this.instantiateNpc(def)
+      }
+      this.publishMetrics(undefined, undefined)
+      if (this.pendingDefs.length > 0) {
+        const w = window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => void }
+        if (typeof w.requestIdleCallback === 'function') {
+          w.requestIdleCallback(buildChunk, { timeout: 250 })
+        } else {
+          globalThis.setTimeout(buildChunk, 120)
+        }
+      }
+    }
+    window.setTimeout(buildChunk, 450)
+  }
+
+  private publishMetrics(initMs?: number, activeCount?: number): void {
+    if (typeof window === 'undefined') return
+    const prev = (window as unknown as { __TEMPLE_NPC_METRICS__?: Record<string, number> }).__TEMPLE_NPC_METRICS__ ?? {}
+    ;(window as unknown as { __TEMPLE_NPC_METRICS__?: Record<string, number> }).__TEMPLE_NPC_METRICS__ = {
+      ...prev,
+      ...(initMs !== undefined ? { initMs } : {}),
+      ...(activeCount !== undefined ? { activeCount } : {}),
+      totalDefinitions: NPC_DEFINITIONS.length,
+      instantiatedCount: this.npcs.length,
+      avgUpdateMs: this.updateSamples > 0 ? Math.round((this.updateTotalMs / this.updateSamples) * 1000) / 1000 : 0,
+    }
   }
 
   update(dt: number, time: number, playerPos: THREE.Vector3, camera?: THREE.Camera): void {
+    const t0 = typeof performance !== 'undefined' ? performance.now() : 0
     let activeCount = 0
 
     // 更新所有非休眠的在場 NPC
@@ -1421,13 +1490,26 @@ export class NpcManager {
     // 若在場人數未滿上限且生成間隔已到，自後備庫挑選新香客從山門牌樓大門步入！
     if (activeCount < this.TARGET_MIN || (activeCount < this.TARGET_MAX && this.spawnCooldown <= 0)) {
       const dormant = this.npcs.filter(n => n.lifecycle === 'dormant')
+      let nextNpc: NpcInstance | undefined
       if (dormant.length > 0) {
-        const nextNpc = dormant[Math.floor(Math.random() * dormant.length)]
+        nextNpc = dormant[Math.floor(Math.random() * dormant.length)]
+      } else if (this.pendingDefs.length > 0) {
+        nextNpc = this.instantiateNpc(this.pendingDefs.shift()!)
+      }
+      if (nextNpc) {
         // 自山門牌樓門外廣場步入宮門（絕非平白從地上冒出！）
         const spawnX = (Math.random() - 0.5) * 3.2
         const spawnPos = new THREE.Vector3(spawnX, 0, 54.5)
         nextNpc.spawn(spawnPos, Math.PI, false)
         this.spawnCooldown = 12.0 + Math.random() * 10.0
+      }
+    }
+
+    if (typeof performance !== 'undefined') {
+      this.updateTotalMs += performance.now() - t0
+      this.updateSamples += 1
+      if (this.updateSamples % 30 === 0) {
+        this.publishMetrics(undefined, activeCount)
       }
     }
   }

@@ -1,18 +1,17 @@
 import './styles/main.css'
 import { Audio, getUserMuted } from './engine/audio'
-import { Assets } from './engine/assets'
+import type { Assets } from './engine/assets'
 import { Input } from './engine/input'
 import { GameLoop } from './engine/loop'
-import { initPhysics } from './engine/physics'
 import { SAVE_KEY, SaveStore } from './engine/save'
-import { AVATAR_FORM_OPTIONS, type AvatarForm } from './game/chibi'
+import { AVATAR_FORM_OPTIONS, type AvatarForm } from './game/avatar-meta'
 import { TempleStore, type LampId, type OfferingId } from './game/temple-data'
-import { TempleGame } from './game/temple-game'
-import { MarketGame } from './game/market-game'
+import type { TempleGame } from './game/temple-game'
+import type { MarketGame } from './game/market-game'
 import type { MarketVenueId } from './game/market-world'
-import { SceneManager, type WorldId } from './game/scene-manager'
-import { LOTUS_POND } from './game/temple-courtyard'
-import { DRAGON_GUANYIN_POS, getRealWorldTimeOfDay, type ShrinePointId } from './game/temple-world'
+import type { SceneManager, WorldId } from './game/scene-manager'
+import { getRealWorldTimeOfDay } from './game/temple-time'
+import type { ShrinePointId } from './game/temple-world'
 import { TempleUi } from './ui/temple-ui'
 import { TouchControls } from './ui/touch'
 
@@ -20,6 +19,8 @@ document.documentElement.lang = 'zh-TW'
 ;(window as any).__TEMPLE_LOADED__ = true
 
 let hasBooted = false
+const nextFrame = (): Promise<void> => new Promise(resolve => requestAnimationFrame(() => resolve()))
+
 async function boot(): Promise<void> {
   if (hasBooted || (window as any).__TEMPLE_BOOTING__) {
     console.warn('[Temple] boot() already initiated, ignoring duplicate call.')
@@ -27,8 +28,10 @@ async function boot(): Promise<void> {
   }
   hasBooted = true
   ;(window as any).__TEMPLE_BOOTING__ = true
-  // 最優先確保 Rapier WASM 物理引擎就緒，徹底杜絕非同步載入競態或 raw 未初始化
-  await initPhysics()
+  const bootStart = performance.now()
+  const timings: Record<string, number> = {}
+  ;(window as any).__TEMPLE_BOOT_TIMINGS__ = timings
+
   const canvas = document.querySelector<HTMLCanvasElement>('#game')!
   const firstRun = safeGet(SAVE_KEY) === null
   const save = new SaveStore()
@@ -38,11 +41,19 @@ async function boot(): Promise<void> {
   const initialUserMuted = getUserMuted()
   audio.setVolumes(save.data.musicVolume * 0.6, save.data.sfxVolume, initialUserMuted || save.data.muted)
   let game: TempleGame | undefined
+  let activeMarketGame: MarketGame | undefined
   let sceneManager: SceneManager | undefined
   let touch: TouchControls | undefined
+  let loop: GameLoop | undefined
+  let bootState: 'idle' | 'loading' | 'ready' | 'error' = 'idle'
+  let corePromise: Promise<boolean> | null = null
+  let pendingBegin = false
+  let dragonGuanyinPos: { x: number; z: number } = { x: -68.0, z: 31.0 }
+  let lotusPondPos: { x: number; z: number } = { x: 24.0, z: 36.0 }
+
   const currentGame = (): TempleGame | MarketGame | undefined => sceneManager?.current ?? game
   const syncMode = () => { const current = currentGame(); if (current) ui.setMode(current.mode === 'panel' ? 'panel' : current.mode) }
-  const startExplore = () => { const current = currentGame(); if (!current) return; audio.unlock(); current.startExplore(); syncMode(); loop.resetAccumulator() }
+  const startExplore = () => { const current = currentGame(); if (!current) return; audio.unlock(); current.startExplore(); syncMode(); loop?.resetAccumulator() }
   const exitExplore = () => { const current = currentGame(); if (!current) return; current.stopExplore(); touch?.releaseStick(); syncMode() }
 
   let interactBlockedUntil = 0
@@ -52,13 +63,27 @@ async function boot(): Promise<void> {
     audio.unlock()
     void sceneManager.enterMarket()
   }
+  const enterSelectIfReady = () => {
+    if (!game) return
+    pendingBegin = false
+    game.showSelect()
+    ui.show('select')
+  }
   const ui = new TempleUi(store, {
     begin: () => {
       audio.unlock()
       if (!getUserMuted()) audio.startMusic()
       audio.play('ui')
-      game?.showSelect()
-      ui.show('select')
+      if (bootState === 'ready' && game) {
+        enterSelectIfReady()
+        return
+      }
+      if (pendingBegin && bootState === 'loading') return
+      pendingBegin = true
+      ui.setTitleBootState('loading', '正在準備 3D 殿堂與物理環境，完成後將自動進入…', true)
+      if (bootState === 'error' || bootState === 'idle') {
+        void prepareCoreGame()
+      }
     },
     choose: id => {
       store.setCharacter(id)
@@ -69,7 +94,7 @@ async function boot(): Promise<void> {
     enter: () => {
       audio.unlock()
       if (!getUserMuted()) audio.startMusic()
-      game?.enter(); ui.show('hud'); loop.resetAccumulator()
+      game?.enter(); ui.show('hud'); loop?.resetAccumulator()
       // Directly start exploring for all devices: seamless entry without an extra "開始探索" prompt
       startExplore()
       if (input.method === 'touch' || document.body.classList.contains('has-touch')) {
@@ -84,7 +109,7 @@ async function boot(): Promise<void> {
       interactBlockedUntil = Math.max(interactBlockedUntil, Date.now() + 500)
       ui.closePanel()
       game?.closePanel()
-      loop.resetAccumulator()
+      loop?.resetAccumulator()
       syncMode()
     },
     travel: id => {
@@ -155,7 +180,7 @@ async function boot(): Promise<void> {
         interactBlockedUntil = Date.now() + 5200
         ui.closePanel(); game.closePanel(); syncMode()
         w.perform('guanyin-dragon'); audio.play('chime')
-        game.worship(DRAGON_GUANYIN_POS, 4.6, () => {
+        game.worship(dragonGuanyinPos, 4.6, () => {
           store.worshipDragonGuanyin(); audio.play('bell')
           ui.toast('參拜昇龍觀音：仰望五層樓高觀音菩薩乘龍騰雲，祈願吉祥如意、百福駢臻。', 4800)
         })
@@ -205,7 +230,7 @@ async function boot(): Promise<void> {
         })
 
         // 5. Visitor plays prayer/worship pose facing the east lotus wishing pond for 2.4s
-        const targetPool = LOTUS_POND
+        const targetPool = lotusPondPos
 
         game.worship({ x: targetPool.x, z: targetPool.z }, 2.4, () => {
           // 6. After coin has landed and sparkles rise, show the floating wish blessing card at the bottom!
@@ -214,45 +239,18 @@ async function boot(): Promise<void> {
       }
     },
   })
-  ui.show('boot')
+  // Phase 2: 優先顯示首頁並等待實際繪製，再於背景非同步準備 Rapier / Renderer / 3D 場景與模型
   audio.onChantProgress = (cur, total) => ui.updateMusicProgress('green_tara', cur, total)
   audio.onTrackChange = (track, title, reason) => ui.onMusicTrackTransition(track, title, reason)
   audio.onMusicStateChange = (playing, count) => ui.setMusicState(playing, count)
   ;(window as any).__templeAudio__ = audio
   ;(window as any).__templeUi = ui
+  ui.show('title')
+  ui.setTitleBootState('loading', '正在背景準備 3D 殿堂…', false)
+  await nextFrame()
+  await nextFrame()
+  timings.titlePaintMs = Math.round(performance.now() - bootStart)
 
-  let loaded = 0
-  const track = <T>(p: Promise<T>): Promise<T> => p.then(v => (ui.setBootProgress(0.1 + (++loaded / 3) * 0.6), v))
-  ui.setBootProgress(0.1)
-  const [{ Renderer, suggestQuality }] = await Promise.all([
-    track(import('./engine/renderer')),
-    track(Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 400))])),
-  ])
-  if (firstRun) save.update({ quality: suggestQuality() })
-  const renderer = new Renderer(canvas, save.data.quality)
-  const { isWebGPU } = await renderer.init()
-  if (!isWebGPU) {
-    window.setTimeout(() => {
-      ui.toast('目前裝置未啟用 WebGPU，已自動切換相容模式；建議使用新版 Chrome / Edge 並開啟硬體加速以體驗完整星夜光影。', 5200)
-    }, 1800)
-  }
-  const g = new TempleGame(renderer, input, audio)
-  game = g
-  g.reducedMotion = save.data.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches
-  g.world.reducedSmoke = g.reducedMotion
-  const assets = new Assets()
-  assets.onProgress(p => ui.setBootProgress(0.7 + p * 0.2))
-  await g.loadModels(assets)
-  ui.setBootProgress(0.9)
-  // Precompile WebGPU shader pipelines while still in boot screen, eliminating
-  // the initial frame hitch when entering the 3D scene!
-  try {
-    await renderer.compileAsync(g.world.scene, g.camera)
-  } catch (err) {
-    console.warn('Shader precompile:', err)
-  }
-  ui.setBootProgress(1.0)
-  g.world.initProgressiveLoading()
   const configureTemple = (temple: TempleGame): void => {
     temple.reducedMotion = save.data.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches
     temple.world.reducedSmoke = temple.reducedMotion
@@ -266,7 +264,7 @@ async function boot(): Promise<void> {
     temple.world.onNpcDialogue = (speaker, text) => ui.showNpcDialogue(speaker, text)
     temple.world.onTimeOfDayChange = mode => ui.updateTimeSettingLabel(temple.world.getTimeSetting(), mode)
     temple.onClickResult = result => {
-    if (!result) return
+      if (!result) return
       if (Date.now() < interactBlockedUntil || temple.worshipping) return
       if (result.kind === 'open') {
         if (result.id === 'market-portal') {
@@ -279,7 +277,6 @@ async function boot(): Promise<void> {
       } else { ui.toast(`前往「${result.point.title}」...`); temple.setGuide(result.point.id) }
     }
   }
-  configureTemple(g)
   // Click anywhere on canvas immediately ensures explore mode is active
   const triggerCushionPrayer = () => {
     const temple = game
@@ -412,58 +409,161 @@ async function boot(): Promise<void> {
   })
 
   try { localStorage.removeItem('temple_main_hall_scale') } catch {}
-  const initialScale = 1.35
-  g.setMainHallScale(initialScale)
 
-  let activeMarketGame: MarketGame | undefined
+  function prepareCoreGame(): Promise<boolean> {
+    if (corePromise) return corePromise
+    bootState = 'loading'
+    ui.setTitleBootState('loading', pendingBegin ? '正在準備 3D 殿堂與物理環境，完成後將自動進入…' : '正在背景準備 3D 殿堂…', pendingBegin)
+    const run = (async () => {
+      try {
+        if ((window as any).__TEMPLE_FORCE_BOOT_FAIL__) {
+          throw new Error('模擬核心載入失敗')
+        }
+        const tImport0 = performance.now()
+        const [
+          { initPhysics },
+          { Renderer, suggestQuality },
+          { Assets: AssetsCtor },
+          { TempleGame: TempleGameCtor },
+          { SceneManager: SceneManagerCtor },
+        ] = await Promise.all([
+          import('./engine/physics'),
+          import('./engine/renderer'),
+          import('./engine/assets'),
+          import('./game/temple-game'),
+          import('./game/scene-manager'),
+          Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 300))]),
+        ])
+        const [{ DRAGON_GUANYIN_POS }, { LOTUS_POND }] = await Promise.all([
+          import('./game/temple-world'),
+          import('./game/temple-courtyard'),
+        ])
+        dragonGuanyinPos = DRAGON_GUANYIN_POS
+        lotusPondPos = LOTUS_POND
+        timings.coreImportMs = Math.round(performance.now() - tImport0)
 
-  if (import.meta.env.DEV) {
-    const [{ registerGameTuning }, { tuning }] = await Promise.all([import('../scripts/manus-tuning/adapter.js'), import('./game/tuning')])
-    await registerGameTuning(tuning)
+        const tRapier0 = performance.now()
+        await initPhysics()
+        timings.rapierMs = Math.round(performance.now() - tRapier0)
+        await nextFrame()
+
+        const tRen0 = performance.now()
+        if (firstRun) save.update({ quality: suggestQuality() })
+        const renderer = new Renderer(canvas, save.data.quality)
+        const { isWebGPU } = await renderer.init()
+        timings.rendererMs = Math.round(performance.now() - tRen0)
+        if (!isWebGPU) {
+          window.setTimeout(() => {
+            ui.toast('目前裝置未啟用 WebGPU，已自動切換相容模式；建議使用新版 Chrome / Edge 並開啟硬體加速以體驗完整星夜光影。', 5200)
+          }, 1800)
+        }
+        await nextFrame()
+
+        const tWorld0 = performance.now()
+        const g = new TempleGameCtor(renderer, input, audio)
+        timings.worldMs = Math.round(performance.now() - tWorld0)
+        game = g
+        g.reducedMotion = save.data.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches
+        g.world.reducedSmoke = g.reducedMotion
+        await nextFrame()
+
+        const tModels0 = performance.now()
+        const assets: Assets = new AssetsCtor()
+        await g.loadModels(assets)
+        timings.modelsMs = Math.round(performance.now() - tModels0)
+        configureTemple(g)
+        const initialScale = g.world.getMainHallScale()
+        g.setMainHallScale(initialScale)
+
+        if (import.meta.env.DEV) {
+          const [{ registerGameTuning }, { tuning }] = await Promise.all([import('../scripts/manus-tuning/adapter.js'), import('./game/tuning')])
+          await registerGameTuning(tuning)
+        }
+
+        sceneManager = new SceneManagerCtor({
+          renderer,
+          input,
+          audio,
+          canEnterMarket: () => true,
+          createTemple: async () => {
+            const next = new TempleGameCtor(renderer, input, audio)
+            configureTemple(next)
+            next.setMainHallScale(initialScale)
+            return next
+          },
+          createMarket: async () => {
+            const { MarketGame: MarketGameCtor } = await import('./game/market-game')
+            const next = new MarketGameCtor(renderer, input, audio)
+            next.onNear = point => ui.near(point)
+            next.setCharacter(store.data.character)
+            next.world.setTimeAtmosphere(game?.world.getTimeOfDay() ?? getRealWorldTimeOfDay().mode)
+            return next
+          },
+          onTransition: (state, message) => ui.setWorldTransition(state !== 'idle', message),
+          onWorldChanged: (world: WorldId, active) => {
+            ui.setWorld(world)
+            if (world === 'temple') {
+              game = active as TempleGame
+              activeMarketGame = undefined
+            } else {
+              game = undefined
+              activeMarketGame = active as MarketGame
+              activeMarketGame.setCharacter(store.data.character)
+            }
+            ui.setMode(active.mode)
+
+            // 全域 AudioManager：進入市集自動在 1.2 秒內淡出靜音並暫停；離開市集自動恢復
+            if (world === 'market') {
+              void audio.onEnterMarket()
+              ui.toast('已進入市集，背景音樂暫停', 2000)
+            } else if (world === 'temple') {
+              void audio.onLeaveMarket()
+            }
+          },
+          onError: message => ui.toast(message, 4200),
+        })
+        sceneManager.adoptInitial(g)
+
+        let stepped = false
+        let firstFrameRecorded = false
+        loop = new GameLoop({
+          beforeFrame: frameSeconds => input.update(frameSeconds),
+          step: dt => { sceneManager?.step(dt); stepped = true },
+          render: (alpha, frameSeconds) => {
+            if (input.consume('pause')) {
+              const current = currentGame()
+              if (ui.panelOpen) { ui.closePanel(); current?.closePanel(); syncMode() }
+              else if (current?.mode === 'explore') exitExplore()
+            }
+            sceneManager?.render(alpha, frameSeconds)
+            if (!firstFrameRecorded) {
+              firstFrameRecorded = true
+              timings.firstFrameMs = Math.round(performance.now() - bootStart)
+            }
+            if (stepped) { input.endFrame(); stepped = false }
+          },
+        })
+        g.mode = 'select'
+        loop.start()
+        bootState = 'ready'
+        timings.coreReadyMs = Math.round(performance.now() - bootStart)
+        ui.setTitleBootState('ready')
+        if (pendingBegin) {
+          enterSelectIfReady()
+        }
+        return true
+      } catch (err) {
+        console.error('[Temple] Core game init failed:', err)
+        bootState = 'error'
+        corePromise = null
+        pendingBegin = false
+        ui.setTitleBootState('error', (err as Error)?.message || '3D 殿堂初始化失敗', false)
+        return false
+      }
+    })()
+    if (bootState === 'loading') corePromise = run
+    return run
   }
-
-  sceneManager = new SceneManager({
-    renderer,
-    input,
-    audio,
-    canEnterMarket: () => true,
-    createTemple: async () => {
-      const next = new TempleGame(renderer, input, audio)
-      configureTemple(next)
-      next.setMainHallScale(initialScale)
-      return next
-    },
-    createMarket: async () => {
-      const next = new MarketGame(renderer, input, audio)
-      next.onNear = point => ui.near(point)
-      next.setCharacter(store.data.character)
-      next.world.setTimeAtmosphere(game?.world.getTimeOfDay() ?? getRealWorldTimeOfDay().mode)
-      return next
-    },
-    onTransition: (state, message) => ui.setWorldTransition(state !== 'idle', message),
-    onWorldChanged: (world: WorldId, active) => {
-      ui.setWorld(world)
-      if (world === 'temple') {
-        game = active as TempleGame
-        activeMarketGame = undefined
-      } else {
-        game = undefined
-        activeMarketGame = active as MarketGame
-        activeMarketGame.setCharacter(store.data.character)
-      }
-      ui.setMode(active.mode)
-
-      // 全域 AudioManager：進入市集自動在 1.2 秒內淡出靜音並暫停；離開市集自動恢復
-      if (world === 'market') {
-        void audio.onEnterMarket()
-        ui.toast('已進入市集，背景音樂暫停', 2000)
-      } else if (world === 'temple') {
-        void audio.onLeaveMarket()
-      }
-    },
-    onError: message => ui.toast(message, 4200),
-  })
-  sceneManager.adoptInitial(g)
   window.addEventListener('market:interact', e => {
     const id = (e as CustomEvent<string>).detail
     if (id === 'return-temple') {
@@ -524,31 +624,21 @@ async function boot(): Promise<void> {
     })()
   })
 
-  let stepped = false
-  const loop = new GameLoop({
-    beforeFrame: frameSeconds => input.update(frameSeconds),
-    step: dt => { sceneManager?.step(dt); stepped = true },
-    render: (alpha, frameSeconds) => {
-      // Esc closes the open panel first; otherwise it leaves exploration and returns the mouse to the page.
-      if (input.consume('pause')) {
-        const current = currentGame()
-        if (ui.panelOpen) { ui.closePanel(); current?.closePanel(); syncMode() }
-        else if (current?.mode === 'explore') exitExplore()
-      }
-      sceneManager?.render(alpha, frameSeconds)
-      // Clear edge presses only once the simulation has seen them; a frame with no fixed step must not drop a key.
-      if (stepped) { input.endFrame(); stepped = false }
-    },
-  })
-  loop.start()
   document.addEventListener('visibilitychange', () => { if (document.hidden) exitExplore() })
   touch = new TouchControls(document.getElementById('ui')!, input, () => {
     const current = currentGame()
     return current?.mode === 'explore' || current?.mode === 'browse'
   }, () => currentGame()?.mode === 'explore')
-  g.mode = 'select'
-  ui.show('title')
-  ;(window as unknown as { __game: unknown }).__game = { get game() { return sceneManager?.current }, sceneManager, ui, input, store }
+  ;(window as unknown as { __game: unknown }).__game = {
+    get game() { return sceneManager?.current },
+    get bootState() { return bootState },
+    get sceneManager() { return sceneManager },
+    ui,
+    input,
+    store,
+    retryBoot: () => prepareCoreGame(),
+  }
+  void prepareCoreGame()
 }
 
 function safeGet(key: string): string | null {

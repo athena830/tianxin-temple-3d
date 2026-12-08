@@ -1,8 +1,22 @@
 import * as THREE from 'three'
 import { createStarCloakMessenger, type StarCloakMessengerInstance } from './star-cloak-messenger'
-import { createFortuneSpiritDog, type FortuneSpiritDogInstance } from './fortune-spirit-dog'
+import type { FortuneSpiritDogInstance } from './fortune-spirit-dog'
 import { createMoonFairyCeladon, type MoonFairyCeladonInstance } from './moon-fairy-celadon'
 import { createMalePrayerDevotee, type MalePrayerDevoteeInstance } from './male-prayer-devotee'
+import {
+  AVATAR_FORM_OPTIONS,
+  getSavedAvatarForm,
+  setSavedAvatarForm,
+  type AvatarForm,
+  type ChibiPalette,
+} from './avatar-meta'
+export {
+  AVATAR_FORM_OPTIONS,
+  getSavedAvatarForm,
+  setSavedAvatarForm,
+  type AvatarForm,
+  type ChibiPalette,
+}
 
 /**
  * Q 版手繪 3D 啞光黏土／收藏級盲盒風格角色
@@ -14,49 +28,6 @@ import { createMalePrayerDevotee, type MalePrayerDevoteeInstance } from './male-
  *   4. 'fortune_spirit_dog'：招福靈犬（單尾版）
  *   切換時附帶金色星塵光暈過場特效。
  */
-export type ChibiPalette = { robe: string; sash: string; hair: string }
-export type AvatarForm =
-  | 'moon_fairy_celadon'
-  | 'pink_prayer_maiden'
-  | 'male_prayer_devotee'
-  | 'fortune_spirit_dog'
-
-export const AVATAR_FORM_OPTIONS: { id: AvatarForm; label: string; icon: string }[] = [
-  { id: 'moon_fairy_celadon', label: '月華仙子（青瓷款）', icon: '🌙' },
-  { id: 'pink_prayer_maiden', label: '粉嫩祈願款', icon: '🌸' },
-  { id: 'male_prayer_devotee', label: '清雅男信眾', icon: '🙏' },
-  { id: 'fortune_spirit_dog', label: '招福靈犬（單尾）', icon: '🐕' },
-]
-
-const AVATAR_FORM_STORAGE_KEY = 'tianxin_avatar_form'
-
-export function getSavedAvatarForm(): AvatarForm {
-  try {
-    const raw = window.localStorage.getItem(AVATAR_FORM_STORAGE_KEY)
-    if (
-      raw === 'moon_fairy_celadon' ||
-      raw === 'pink_prayer_maiden' ||
-      raw === 'male_prayer_devotee' ||
-      raw === 'fortune_spirit_dog'
-    ) {
-      return raw
-    }
-    if (raw === 'fortune-dog') return 'fortune_spirit_dog'
-    if (raw === 'star-cloak') return 'pink_prayer_maiden'
-  } catch {
-    // ignore storage errors in restricted contexts
-  }
-  return 'moon_fairy_celadon'
-}
-
-export function setSavedAvatarForm(form: AvatarForm): void {
-  try {
-    window.localStorage.setItem(AVATAR_FORM_STORAGE_KEY, form)
-  } catch {
-    // ignore storage errors
-  }
-}
-
 export const CHIBI_PALETTES: Record<string, ChibiPalette> = {
   jade: { robe: '#fbf7ee', sash: '#6e9882', hair: '#3a6692' },
   vermillion: { robe: '#b64332', sash: '#f2cb73', hair: '#2a1d18' },
@@ -244,8 +215,9 @@ export class Chibi {
 
   /** 切換玩家造型（'moon_fairy_celadon' | 'pink_prayer_maiden' | 'male_prayer_devotee' | 'fortune_spirit_dog'），可播放金色星塵光暈切換過場 */
   setAvatarForm(form: AvatarForm, withBurst = false): void {
-    this.avatarForm = form
-    setSavedAvatarForm(form)
+    const effectiveForm: AvatarForm = form === 'fortune_spirit_dog' ? 'moon_fairy_celadon' : form
+    this.avatarForm = effectiveForm
+    setSavedAvatarForm(effectiveForm)
     this.proceduralGroup.visible = false
 
     if (this.moonFairyCeladon) this.moonFairyCeladon.root.visible = false
@@ -253,27 +225,64 @@ export class Chibi {
     if (this.malePrayerDevotee) this.malePrayerDevotee.root.visible = false
     if (this.fortuneSpiritDog) this.fortuneSpiritDog.root.visible = false
 
-    if (form === 'fortune_spirit_dog') {
-      if (!this.fortuneSpiritDog) {
-        this.fortuneSpiritDog = createFortuneSpiritDog()
-        this.root.add(this.fortuneSpiritDog.root)
+    const registerAvatarLights = (avatarRoot: THREE.Object3D): void => {
+      const w = globalThis as unknown as { __TEMPLE_NATIVE_WEBGPU__?: boolean; __TEMPLE_RESCAN_LIGHTS__?: boolean }
+      const matCache = new Map<string, THREE.Material>()
+      avatarRoot.traverse(obj => {
+        if (w.__TEMPLE_NATIVE_WEBGPU__ && (obj as THREE.PointLight).isPointLight && !obj.userData.__pooledLight) {
+          obj.visible = false
+        }
+        const mesh = obj as THREE.Mesh
+        if (!mesh.isMesh || !mesh.material) return
+        // 合併角色內部相同參數的靜態純色材質，加速首次切換 WebGPU 著色器編譯
+        if (!Array.isArray(mesh.material)) {
+          const m = mesh.material as THREE.MeshStandardMaterial
+          if (
+            m instanceof THREE.MeshStandardMaterial &&
+            !(m as { isNodeMaterial?: boolean }).isNodeMaterial &&
+            !m.transparent &&
+            !m.map &&
+            !m.normalMap &&
+            !m.roughnessMap &&
+            (!m.emissive || m.emissive.getHex() === 0 || m.emissiveIntensity === 0)
+          ) {
+            const key = `${m.color.getHexString()}|${m.roughness.toFixed(2)}|${m.metalness.toFixed(2)}|${m.side}`
+            const existing = matCache.get(key)
+            if (existing) mesh.material = existing
+            else matCache.set(key, m)
+          }
+        }
+        // 小裝飾零件（如眼珠、髮飾、星塵珠）不需投射即時陰影，保留主體與衣袍陰影
+        if (mesh.castShadow && mesh.geometry) {
+          if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere()
+          if (mesh.geometry.boundingSphere && mesh.geometry.boundingSphere.radius < 0.18) {
+            mesh.castShadow = false
+          }
+        }
+      })
+      if (w.__TEMPLE_NATIVE_WEBGPU__) {
+        w.__TEMPLE_RESCAN_LIGHTS__ = true
       }
-      this.fortuneSpiritDog.root.visible = true
-    } else if (form === 'male_prayer_devotee') {
+    }
+
+    if (effectiveForm === 'male_prayer_devotee') {
       if (!this.malePrayerDevotee) {
         this.malePrayerDevotee = createMalePrayerDevotee()
+        registerAvatarLights(this.malePrayerDevotee.root)
         this.root.add(this.malePrayerDevotee.root)
       }
       this.malePrayerDevotee.root.visible = true
-    } else if (form === 'pink_prayer_maiden') {
+    } else if (effectiveForm === 'pink_prayer_maiden') {
       if (!this.starCloakMessenger) {
         this.starCloakMessenger = createStarCloakMessenger()
+        registerAvatarLights(this.starCloakMessenger.root)
         this.root.add(this.starCloakMessenger.root)
       }
       this.starCloakMessenger.root.visible = true
     } else {
       if (!this.moonFairyCeladon) {
         this.moonFairyCeladon = createMoonFairyCeladon()
+        registerAvatarLights(this.moonFairyCeladon.root)
         this.root.add(this.moonFairyCeladon.root)
       }
       this.moonFairyCeladon.root.visible = true

@@ -6,7 +6,6 @@ import type { Physics, RAPIER } from '../engine/physics'
 import {
   createMarketClothNodeMaterial,
   createMarketWareNodeMaterial,
-  createMarketWarmDustSystem,
   createMarketWoodNodeMaterial,
   hash2D,
   upgradeMarketCharacterMaterials,
@@ -626,8 +625,9 @@ export class MarketWorld {
     this.buildReturnArch()
     this.buildStreetDetails()
     this.buildRainSystem()
-    this.warmDust = createMarketWarmDustSystem(1200)
-    this.scene.add(this.warmDust.sprite)
+    // 依使用者需求取消市集浮空星光／暖光浮塵粒子系統，減少視覺干擾與 GPU Compute 負載
+    // this.warmDust = createMarketWarmDustSystem(1200)
+    // this.scene.add(this.warmDust.sprite)
     for (const wx of [-10.0, -2.0, 5.5, 12.0]) {
       const wl = new THREE.PointLight('#ff9a3c', 1.35, 11.5, 1.8)
       wl.position.set(wx, 3.1, 2.8)

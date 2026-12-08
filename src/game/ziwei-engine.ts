@@ -1,4 +1,5 @@
 import { astro, version as iztroVersion } from 'iztro'
+import { validateCalendarDate } from './birth-date-validation'
 
 export type ZiweiGender = 'female' | 'male'
 
@@ -173,11 +174,27 @@ export function validateZiweiInput(input: ZiweiInput): void {
   const alias = input.alias?.trim() ?? ''
   if (alias.length > 20) throw new Error('識別名稱最多 20 字，可留白或使用暱稱、代號。')
   if (sensitiveAlias.test(alias)) throw new Error('識別名稱不可填電話、身分證號、地址等敏感資料。')
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new Error('請輸入出生日期。')
+  const dateCheck = validateCalendarDate(input.date, {
+    minYear: 1900,
+    maxYear: 2100,
+    allowFuture: false,
+  })
+  if (!dateCheck.ok) throw new Error(dateCheck.message)
   if (!input.timeUnknown && !input.time && input.timeIndex === undefined) {
     throw new Error('請輸入出生時間或時辰，或勾選「出生時間不確定」。')
   }
   if (!input.country.trim() || !input.city.trim()) throw new Error('請填寫出生地的國家／地區與城市。')
+}
+
+export function validateZiweiTransitDate(queryDate: string): string {
+  const check = validateCalendarDate(queryDate, {
+    minYear: 1900,
+    maxYear: 2100,
+    allowFuture: true,
+    emptyMessage: '請輸入流運查詢日期',
+  })
+  if (!check.ok) throw new Error(check.message)
+  return check.date
 }
 
 const PALACE_DOMAIN_INFOS: Record<string, string> = {

@@ -467,7 +467,8 @@ function applyTslSurfaceNodes(mat: MeshPhysicalNodeMaterial, kind: TemplePbrKind
 export class TemplePbrLibrary {
   private readonly bundles = new Map<TemplePbrKind, TextureBundle>()
   private readonly materials = new Map<string, ManagedMaterial>()
-  private quality: Quality = 'high'
+  private quality: Quality =
+    (typeof window !== 'undefined' && (window as unknown as { __TEMPLE_QUALITY__?: Quality }).__TEMPLE_QUALITY__) || 'medium'
 
   private getBundle(kind: TemplePbrKind): TextureBundle {
     let b = this.bundles.get(kind)
@@ -506,8 +507,12 @@ export class TemplePbrLibrary {
    * 取得快取的 PBR 材質（支援依幾何尺寸指定 UV repeatX / repeatY 以維持正確真實比例）。
    */
   get(kind: TemplePbrKind, repeatX = 1, repeatY = 1): THREE.MeshStandardMaterial {
-    const rx = Math.max(1, Math.round(repeatX * 10) / 10)
-    const ry = Math.max(1, Math.round(repeatY * 10) / 10)
+    const quantize = (v: number): number => {
+      if (v <= 1) return 1
+      return v < 2 ? Math.round(v * 2) / 2 : Math.round(v)
+    }
+    const rx = quantize(repeatX)
+    const ry = quantize(repeatY)
     const key = `${kind}:${rx}x${ry}`
     const existing = this.materials.get(key)
     if (existing) return existing.material
@@ -541,9 +546,10 @@ export class TemplePbrLibrary {
     }
     const p = presets[kind]
 
-    const nativeWebGPU = (window as unknown as { __TEMPLE_NATIVE_WEBGPU__?: boolean }).__TEMPLE_NATIVE_WEBGPU__ !== false
+    const nativeWebGPU = (globalThis as unknown as { __TEMPLE_NATIVE_WEBGPU__?: boolean }).__TEMPLE_NATIVE_WEBGPU__ !== false
+    const usePhysicalNode = nativeWebGPU && (this.quality === 'high' || kind === 'glazedRoofTile' || kind === 'gildedGold')
     let material: THREE.MeshStandardMaterial
-    if (nativeWebGPU) {
+    if (usePhysicalNode) {
       const physical = new MeshPhysicalNodeMaterial({
         color: '#ffffff',
         map: bundle.map,

@@ -29,6 +29,11 @@ export class Renderer {
   private _isWebGPU = false
   private readonly sanitizedScenes = new WeakSet<THREE.Scene>()
   private readonly webgl2MatCache = new WeakMap<THREE.Material, THREE.Material>()
+  private readonly lightPools = new WeakMap<
+    THREE.Scene,
+    { pool: THREE.PointLight[]; virtuals: Set<THREE.PointLight>; createdMs: number; lastScanMs: number; frameCount: number }
+  >()
+  private readonly tmpLightPos = new THREE.Vector3()
   private postProcessing?: PostProcessing
   private postScene?: THREE.Scene
   private postCamera?: THREE.Camera
@@ -108,8 +113,8 @@ export class Renderer {
 
     this.ready = true
     const backendTag = this._isWebGPU ? 'WebGPU' : 'WebGL2'
-    ;(window as unknown as { __TEMPLE_RENDERER_BACKEND__?: string; __TEMPLE_NATIVE_WEBGPU__?: boolean }).__TEMPLE_RENDERER_BACKEND__ = backendTag
-    ;(window as unknown as { __TEMPLE_NATIVE_WEBGPU__?: boolean }).__TEMPLE_NATIVE_WEBGPU__ = this._isWebGPU
+      ; (window as unknown as { __TEMPLE_RENDERER_BACKEND__?: string; __TEMPLE_NATIVE_WEBGPU__?: boolean }).__TEMPLE_RENDERER_BACKEND__ = backendTag
+      ; (window as unknown as { __TEMPLE_NATIVE_WEBGPU__?: boolean }).__TEMPLE_NATIVE_WEBGPU__ = this._isWebGPU
     if (!this._isWebGPU) {
       const isMobileLike =
         typeof window !== 'undefined' &&
@@ -131,12 +136,20 @@ export class Renderer {
   /** 執行 WebGPU Compute Shader 計算任務（僅於 WebGPU 後端啟用） */
   compute(computeNode: unknown): void {
     if (!this.ready || !this._isWebGPU || !computeNode) return
-    ;(this.gl as WebGPURenderer).compute(computeNode as Parameters<WebGPURenderer['compute']>[0])
+      ; (this.gl as WebGPURenderer).compute(computeNode as Parameters<WebGPURenderer['compute']>[0])
   }
 
   applyQuality(quality: Quality): void {
     this.currentQuality = quality
+    if (typeof window !== 'undefined') {
+      ; (window as unknown as { __TEMPLE_QUALITY__?: Quality }).__TEMPLE_QUALITY__ = quality
+    }
     this.preset = QUALITY_PRESETS[quality]
+    if (!this.preset.bloom) {
+      this.postProcessing = undefined
+      this.postScene = undefined
+      this.postCamera = undefined
+    }
     this.gl.shadowMap.enabled = this.preset.shadows
     this.gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.preset.pixelRatio))
     this.resize()
@@ -228,6 +241,39 @@ export class Renderer {
     }
     if (this.sanitizedScenes.has(scene)) return
     this.sanitizedScenes.add(scene)
+    scene.updateMatrixWorld(true)
+    const dedupCache = new Map<string, THREE.Material>()
+    const tmpScale = new THREE.Vector3()
+    const pruneSmallShadows = this.currentQuality !== 'high'
+
+    const tryDeduplicateMaterial = (mat: THREE.Material): THREE.Material => {
+      if ((mat as { isNodeMaterial?: boolean }).isNodeMaterial) return mat
+      if (mat.transparent) return mat
+      const isStd = mat instanceof THREE.MeshStandardMaterial
+      const isLam = mat instanceof THREE.MeshLambertMaterial
+      const isBas = mat instanceof THREE.MeshBasicMaterial
+      if (!isStd && !isLam && !isBas) return mat
+      const m = mat as THREE.MeshStandardMaterial & THREE.MeshLambertMaterial & THREE.MeshBasicMaterial
+      if (m.map || m.normalMap || m.roughnessMap || m.metalnessMap || m.aoMap || m.alphaMap || m.emissiveMap) return mat
+      if (m.emissive && m.emissive.getHex() !== 0 && (m.emissiveIntensity ?? 1) > 0) return mat
+      const key = [
+        mat.type,
+        m.color ? m.color.getHexString() : 'none',
+        isStd ? m.roughness.toFixed(2) : '',
+        isStd ? m.metalness.toFixed(2) : '',
+        isStd ? (m.envMapIntensity ?? 1).toFixed(2) : '',
+        mat.side,
+        mat.depthWrite ? 1 : 0,
+        mat.alphaTest.toFixed(2),
+        (m.flatShading ? 1 : 0),
+        (m.wireframe ? 1 : 0),
+      ].join('|')
+      const cached = dedupCache.get(key)
+      if (cached) return cached
+      dedupCache.set(key, mat)
+      return mat
+    }
+
     scene.traverse(obj => {
       const mesh = obj as THREE.Mesh
       if (!mesh.material) return
@@ -238,6 +284,27 @@ export class Renderer {
       if (hasLegacyGlsl) {
         mesh.visible = false
         console.info(`[Renderer] 已在 WebGPU 模式略過舊版 GLSL ShaderMaterial 物件：${mesh.name || mesh.type}`)
+        return
+      }
+
+      // 1. 合併共用參數完全相同的靜態純色材質，減少 WebGPU 著色器與管線編譯數
+      if (Array.isArray(mesh.material)) {
+        mesh.material = mesh.material.map(tryDeduplicateMaterial)
+      } else {
+        mesh.material = tryDeduplicateMaterial(mesh.material)
+      }
+
+      // 2. 預設 medium/low 畫質精簡非必要小物件的即時陰影投射（保留主建築、柱子、屋頂、大樹與角色陰影）
+      if (pruneSmallShadows && mesh.castShadow && mesh.geometry) {
+        if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere()
+        const bs = mesh.geometry.boundingSphere
+        if (bs) {
+          mesh.getWorldScale(tmpScale)
+          const maxScale = Math.max(Math.abs(tmpScale.x), Math.abs(tmpScale.y), Math.abs(tmpScale.z))
+          if (bs.radius * maxScale < 0.85) {
+            mesh.castShadow = false
+          }
+        }
       }
     })
   }
@@ -271,7 +338,7 @@ export class Renderer {
   }
 
   private ensurePostProcessing(scene: THREE.Scene, camera: THREE.Camera): PostProcessing | undefined {
-    if (!this._isWebGPU || this.bloomFailed) return undefined
+    if (!this._isWebGPU || !this.preset.bloom || this.bloomFailed) return undefined
     if (this.postProcessing && this.postScene === scene && this.postCamera === camera) {
       return this.postProcessing
     }
@@ -294,6 +361,91 @@ export class Renderer {
     }
   }
 
+  private updateWebGpuLightPool(scene: THREE.Scene, camera: THREE.Camera): void {
+    if (!this._isWebGPU) return
+    const POOL_SIZE = 8
+    let entry = this.lightPools.get(scene)
+    const now = performance.now()
+    if (!entry) {
+      const pool: THREE.PointLight[] = []
+      for (let i = 0; i < POOL_SIZE; i++) {
+        const pl = new THREE.PointLight('#ffdca0', 0, 12, 1.8)
+        pl.position.set(0, -100, 0)
+        pl.userData.__pooledLight = true
+        scene.add(pl)
+        pool.push(pl)
+      }
+      entry = { pool, virtuals: new Set<THREE.PointLight>(), createdMs: now, lastScanMs: -1, frameCount: 0 }
+      this.lightPools.set(scene, entry)
+    }
+
+    // 載入初期（前 12 秒）每幀掃描，確保任何分幀載入的新 PointLight 在送入 WebGPU 渲染前立刻隱藏並納管，
+    // 防止單一漏網 PointLight 觸發 WebGPU LightsNode 全場景著色器重編譯。
+    const wFlag = window as unknown as { __TEMPLE_RESCAN_LIGHTS__?: boolean }
+    const forceScan = Boolean(wFlag.__TEMPLE_RESCAN_LIGHTS__)
+    if (forceScan) wFlag.__TEMPLE_RESCAN_LIGHTS__ = false
+    const scanInterval = now - entry.createdMs < 12000 ? 0 : 1500
+    if (forceScan || entry.lastScanMs < 0 || now - entry.lastScanMs >= scanInterval) {
+      entry.lastScanMs = now
+      scene.traverse(obj => {
+        if ((obj as THREE.PointLight).isPointLight && !obj.userData.__pooledLight) {
+          const pl = obj as THREE.PointLight
+          entry!.virtuals.add(pl)
+          if (pl.visible) pl.visible = false
+        }
+      })
+    }
+
+    // 每 2 幀依攝影機距離挑選出最近的 8 盞啟用中點光源同步到固定光源池
+    entry.frameCount += 1
+    if (entry.frameCount > 2 && entry.frameCount % 2 !== 0) return
+
+    const camPos = camera.position
+    const candidates: { light: THREE.PointLight; wx: number; wy: number; wz: number; score: number }[] = []
+    for (const vl of entry.virtuals) {
+      if (vl.intensity <= 0.01) continue
+      // 檢查祖先鏈是否有隱藏（排除自身，因自身刻意設 visible=false）
+      let p = vl.parent
+      let hidden = false
+      while (p) {
+        if (!p.visible) {
+          hidden = true
+          break
+        }
+        p = p.parent
+      }
+      if (hidden) continue
+      vl.getWorldPosition(this.tmpLightPos)
+      const dx = this.tmpLightPos.x - camPos.x
+      const dy = this.tmpLightPos.y - camPos.y
+      const dz = this.tmpLightPos.z - camPos.z
+      const distSq = dx * dx + dy * dy + dz * dz
+      const maxRange = vl.distance > 0 ? vl.distance + 24 : 50
+      if (distSq > maxRange * maxRange) continue
+      candidates.push({
+        light: vl,
+        wx: this.tmpLightPos.x,
+        wy: this.tmpLightPos.y,
+        wz: this.tmpLightPos.z,
+        score: distSq / Math.max(0.4, vl.intensity),
+      })
+    }
+    candidates.sort((a, b) => a.score - b.score)
+    for (let i = 0; i < POOL_SIZE; i++) {
+      const slot = entry.pool[i]
+      const c = candidates[i]
+      if (c) {
+        slot.position.set(c.wx, c.wy, c.wz)
+        slot.color.copy(c.light.color)
+        slot.intensity = c.light.intensity
+        slot.distance = c.light.distance
+        slot.decay = c.light.decay
+      } else {
+        slot.intensity = 0
+      }
+    }
+  }
+
   render(scene: THREE.Scene, camera: THREE.Camera): void {
     if (!this.ready) return
     this.camera = camera
@@ -304,6 +456,7 @@ export class Renderer {
       camera.updateProjectionMatrix()
     }
     this.sanitizeSceneForWebGPU(scene)
+    this.updateWebGpuLightPool(scene, camera)
     // 單幀統計：關閉 autoReset，於每幀開始手動 reset，渲染後讀取真實 drawCalls / triangles（含陰影與後處理通道）
     this.gl.info.autoReset = false
     this.gl.info.reset()

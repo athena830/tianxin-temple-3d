@@ -1,4 +1,5 @@
 import { Body, EclipticLongitude, NextMoonNode, SearchMoonNode, SearchSunLongitude, SunPosition } from 'astronomy-engine'
+import { validateCalendarDate } from './birth-date-validation'
 
 export type HumanDesignInput = {
   alias?: string
@@ -9,6 +10,8 @@ export type HumanDesignInput = {
   city: string
   /** IANA time zone selected for the reported birth place, for example Asia/Taipei. */
   timeZone: string
+  /** Optional disambiguation offset (minutes east of UTC) when DST fall-back creates two matching instants. */
+  utcOffsetMinutes?: number
 }
 
 export type HumanDesignCenter = '頭頂' | '邏輯' | '喉嚨' | 'G 中心' | '意志力' | '情緒' | '薦骨' | '脾臟' | '根部'
@@ -23,6 +26,10 @@ export type HumanDesignChart = {
   }
   birthInstant: string
   designInstant: string
+  adoptedLocalDate?: string
+  adoptedLocalTime?: string
+  utcOffsetLabel?: string
+  utcOffsetMinutes?: number
   timeZone: string
   timeUncertain: boolean
   timeZoneAmbiguous: boolean
@@ -85,28 +92,155 @@ function parseLocal(date: string, time: string): LocalDateTime {
   return result
 }
 
-/** Converts a reported civil time using an IANA zone, never a fixed UTC offset. */
-export function zonedLocalToUtc(date: string, time: string, timeZone: string): { instant: Date; ambiguous: boolean } {
+const CITY_TIMEZONE_MAP: Array<[RegExp, string]> = [
+  [/台北|臺北|taipei|新北|基隆|桃園|新竹|台中|臺中|彰化|南投|雲林|嘉義|台南|臺南|高雄|屏東|宜蘭|花蓮|台東|臺東|澎湖|金門|馬祖|台灣|臺灣|taiwan/i, 'Asia/Taipei'],
+  [/紐約|new\s*york|nyc|manhattan|brooklyn/i, 'America/New_York'],
+  [/洛杉磯|los\s*angeles|la\b|舊金山|三藩市|san\s*francisco|西雅圖|seattle/i, 'America/Los_Angeles'],
+  [/芝加哥|chicago/i, 'America/Chicago'],
+  [/丹佛|denver/i, 'America/Denver'],
+  [/多倫多|toronto|蒙特婁|montreal|渥太華|ottawa/i, 'America/Toronto'],
+  [/溫哥華|vancouver/i, 'America/Vancouver'],
+  [/倫敦|london|曼徹斯特|manchester|愛丁堡|edinburgh|英國|uk\b/i, 'Europe/London'],
+  [/巴黎|paris|法國|france/i, 'Europe/Paris'],
+  [/柏林|berlin|慕尼黑|munich|法蘭克福|frankfurt|德國|germany/i, 'Europe/Berlin'],
+  [/阿姆斯特丹|amsterdam/i, 'Europe/Amsterdam'],
+  [/蘇黎世|zurich|日內瓦|geneva/i, 'Europe/Zurich'],
+  [/羅馬|rome|米蘭|milan/i, 'Europe/Rome'],
+  [/馬德里|madrid|巴塞隆納|barcelona/i, 'Europe/Madrid'],
+  [/東京|tokyo|大阪|osaka|京都|kyoto|橫濱|yokohama|札幌|sapporo|福岡|fukuoka|日本|japan/i, 'Asia/Tokyo'],
+  [/首爾|seoul|釜山|busan|韓國|korea/i, 'Asia/Seoul'],
+  [/香港|hong\s*kong/i, 'Asia/Hong_Kong'],
+  [/澳門|macau|macao/i, 'Asia/Macau'],
+  [/北京|beijing|上海|shanghai|廣州|guangzhou|深圳|shenzhen|成都|chengdu|杭州|hangzhou/i, 'Asia/Shanghai'],
+  [/新加坡|singapore/i, 'Asia/Singapore'],
+  [/吉隆坡|kuala\s*lumpur|馬來西亞|malaysia/i, 'Asia/Kuala_Lumpur'],
+  [/曼谷|bangkok|泰國|thailand/i, 'Asia/Bangkok'],
+  [/胡志明|ho\s*chi\s*minh|河內|hanoi|越南|vietnam/i, 'Asia/Ho_Chi_Minh'],
+  [/雅加達|jakarta/i, 'Asia/Jakarta'],
+  [/馬尼拉|manila/i, 'Asia/Manila'],
+  [/雪梨|悉尼|sydney|墨爾本|melbourne/i, 'Australia/Sydney'],
+  [/奧克蘭|auckland|紐西蘭|new\s*zealand/i, 'Pacific/Auckland'],
+]
+
+export function isValidIanaTimeZone(tz: string): boolean {
+  const cleaned = tz.trim()
+  if (!cleaned || (!cleaned.includes('/') && !/^(UTC|GMT)$/i.test(cleaned))) return false
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: cleaned }).format()
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** 依出生城市與國家／地區嘗試對應 IANA 時區；無法判定時回傳 null，不靜默沿用台北。 */
+export function resolveCityTimeZone(country: string, city: string): string | null {
+  const cityText = city.trim()
+  const countryText = country.trim()
+  if (!cityText) return null
+  if (/mars|olympus|火星|奧林帕斯/i.test(`${countryText} ${cityText}`)) return null
+  for (const [pattern, tz] of CITY_TIMEZONE_MAP) {
+    if (pattern.test(cityText)) return tz
+  }
+  if (countryText) {
+    for (const [pattern, tz] of CITY_TIMEZONE_MAP) {
+      if (pattern.test(countryText)) return tz
+    }
+  }
+  return null
+}
+
+/** 計算指定瞬間在 IANA 時區的 UTC 偏移分鐘數（東正西負）與顯示字串（如 UTC+08:00）。 */
+export function getUtcOffsetInfo(instant: Date, timeZone: string): { offsetMinutes: number; offsetLabel: string } {
+  const lp = localParts(instant, timeZone)
+  const localAsUtc = Date.UTC(lp.year, lp.month - 1, lp.day, lp.hour, lp.minute)
+  const utcMinuteAligned = Math.floor(instant.getTime() / 60_000) * 60_000
+  const offsetMinutes = Math.round((localAsUtc - utcMinuteAligned) / 60_000)
+  const sign = offsetMinutes >= 0 ? '+' : '-'
+  const abs = Math.abs(offsetMinutes)
+  const hh = String(Math.floor(abs / 60)).padStart(2, '0')
+  const mm = String(abs % 60).padStart(2, '0')
+  return { offsetMinutes, offsetLabel: `UTC${sign}${hh}:${mm}` }
+}
+
+export type ZonedCandidate = {
+  instant: Date
+  offsetMinutes: number
+  offsetLabel: string
+  utcIso: string
+}
+
+/** 列出指定當地時間在 IANA 時區所有對應的 UTC 瞬間（0 筆＝DST 跳過不存在；2 筆＝DST 回撥重複）。 */
+export function getZonedCandidates(date: string, time: string, timeZone: string): ZonedCandidate[] {
   const target = parseLocal(date, time)
-  try { new Intl.DateTimeFormat('en', { timeZone }).format() } catch { throw new Error('請選擇有效的 IANA 時區，例如 Asia/Taipei。') }
+  if (!isValidIanaTimeZone(timeZone)) {
+    throw new Error('請確認或選擇有效的 IANA 時區，例如 Asia/Taipei 或 America/New_York。')
+  }
   const naive = Date.UTC(target.year, target.month - 1, target.day, target.hour, target.minute)
-  const candidates: Date[] = []
+  const candidates: ZonedCandidate[] = []
+  const seenOffsets = new Set<number>()
   for (let minutes = -1_440; minutes <= 1_440; minutes += 15) {
     const candidate = new Date(naive + minutes * 60_000)
-    if (sameLocal(localParts(candidate, timeZone), target)) candidates.push(candidate)
+    if (sameLocal(localParts(candidate, timeZone), target)) {
+      const { offsetMinutes, offsetLabel } = getUtcOffsetInfo(candidate, timeZone)
+      if (!seenOffsets.has(offsetMinutes)) {
+        seenOffsets.add(offsetMinutes)
+        candidates.push({
+          instant: candidate,
+          offsetMinutes,
+          offsetLabel,
+          utcIso: candidate.toISOString(),
+        })
+      }
+    }
   }
-  if (!candidates.length) throw new Error('此當地時間在所選時區可能因夏令時間調整而不存在；請確認出生時間與時區。')
-  candidates.sort((a, b) => a.getTime() - b.getTime())
-  return { instant: candidates[0], ambiguous: candidates.length > 1 }
+  candidates.sort((a, b) => a.instant.getTime() - b.instant.getTime())
+  return candidates
+}
+
+/** Converts a reported civil time using an IANA zone, never a fixed UTC offset. */
+export function zonedLocalToUtc(
+  date: string,
+  time: string,
+  timeZone: string,
+  preferredOffsetMinutes?: number,
+): { instant: Date; ambiguous: boolean; offsetMinutes: number; offsetLabel: string } {
+  const candidates = getZonedCandidates(date, time, timeZone)
+  if (!candidates.length) {
+    throw new Error('此當地時間因夏令時間調整而不存在（被跳過），請確認出生時間與時區。')
+  }
+  if (candidates.length > 1) {
+    const matched = preferredOffsetMinutes !== undefined
+      ? candidates.find(c => c.offsetMinutes === preferredOffsetMinutes)
+      : undefined
+    if (!matched) {
+      const labels = candidates.map(c => c.offsetLabel).join(' 或 ')
+      throw new Error(`此當地時間落在夏令時間重複時段（同時存在 ${labels}），請先選擇實際的 UTC 偏移量。`)
+    }
+    return {
+      instant: matched.instant,
+      ambiguous: true,
+      offsetMinutes: matched.offsetMinutes,
+      offsetLabel: matched.offsetLabel,
+    }
+  }
+  return {
+    instant: candidates[0].instant,
+    ambiguous: false,
+    offsetMinutes: candidates[0].offsetMinutes,
+    offsetLabel: candidates[0].offsetLabel,
+  }
 }
 
 export function validateHumanDesignInput(input: HumanDesignInput): void {
   const alias = input.alias?.trim() ?? ''
   if (alias.length > 20) throw new Error('識別名稱最多 20 字，請改用暱稱、代號或留白。')
   if (SENSITIVE_ALIAS.test(alias)) throw new Error('識別名稱不可填入電話、身分證號或地址等敏感資料。')
+  const dateCheck = validateCalendarDate(input.date, { minYear: 1800, maxYear: 2200, allowFuture: false })
+  if (!dateCheck.ok) throw new Error(dateCheck.message)
   if (!input.country.trim() || !input.city.trim()) throw new Error('請填寫出生國家／地區與城市。')
   if (!input.timeUnknown && !input.time) throw new Error('請填寫出生時間，或勾選出生時間不確定。')
-  zonedLocalToUtc(input.date, input.timeUnknown ? '12:00' : input.time!, input.timeZone)
+  zonedLocalToUtc(input.date, input.timeUnknown ? '12:00' : input.time!, input.timeZone, input.utcOffsetMinutes)
 }
 
 function gateAt(longitude: number): { gate: number; line: number } {
@@ -192,7 +326,8 @@ function classify(defined: Set<HumanDesignCenter>, channels: HumanDesignChannel[
  */
 export function createHumanDesignChart(input: HumanDesignInput): HumanDesignChart {
   validateHumanDesignInput(input)
-  const converted = zonedLocalToUtc(input.date, input.timeUnknown ? '12:00' : input.time!, input.timeZone)
+  const adoptedLocalTime = input.timeUnknown ? '12:00' : input.time!
+  const converted = zonedLocalToUtc(input.date, adoptedLocalTime, input.timeZone, input.utcOffsetMinutes)
   const birthInstant = converted.instant
   const birthSun = SunPosition(birthInstant).elon
   const designTime = SearchSunLongitude(normalize(birthSun - 88), new Date(birthInstant.getTime() - 120 * 86_400_000), 120)
@@ -208,10 +343,14 @@ export function createHumanDesignChart(input: HumanDesignInput): HumanDesignChar
     engine: { name: 'local-human-design-engine', astronomyEngineVersion: '2.1.19', validation: 'pending-authorized-reference-checks' },
     birthInstant: birthInstant.toISOString(),
     designInstant: designTime.date.toISOString(),
+    adoptedLocalDate: input.date,
+    adoptedLocalTime,
+    utcOffsetLabel: converted.offsetLabel,
+    utcOffsetMinutes: converted.offsetMinutes,
     timeZone: input.timeZone,
     timeUncertain,
     timeZoneAmbiguous: converted.ambiguous,
-    precisionNotice: timeUncertain ? (input.timeUnknown ? '出生時間不確定：此圖以出生地當日 12:00 作技術參考，僅供測試與自我探索，不能視為精準結果。' : '此出生時間落在夏令時間重複時段；系統暫以較早的對應瞬間計算，請確認原始出生紀錄。') : undefined,
+    precisionNotice: timeUncertain ? (input.timeUnknown ? '出生時間不確定：此圖以出生地當日 12:00 暫定時刻作技術參考（低精度提醒），僅供自我探索。' : `此出生時間落在夏令時間重複時段；已依您選擇的 ${converted.offsetLabel} 計算。`) : undefined,
     ...summary,
     centers: CENTERS.map(name => ({ name, defined: defined.has(name) })),
     channels,

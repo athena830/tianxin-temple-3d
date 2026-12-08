@@ -13,37 +13,31 @@ import {
   type WishCategory,
   type WishBlessing,
 } from '../game/temple-data'
-import { getLunarPhaseInfo, getRealWorldTimeOfDay, type ShrinePoint, type ShrinePointId, type TimeOfDay, type TimeSetting } from '../game/temple-world'
+import { getLunarPhaseInfo, getRealWorldTimeOfDay, type TimeOfDay, type TimeSetting } from '../game/temple-time'
+import type { ShrinePoint, ShrinePointId } from '../game/temple-world'
 import type { MarketPoint, MarketVenueId } from '../game/market-world'
-import {
-  createZiweiChart,
-  getPalaceDetailReading,
-  timeIndexFromHourOrString,
-  ZIWEI_PRESETS,
-  ZIWEI_TIME_OPTIONS,
-  type ZiweiChart,
-  type ZiweiInput,
+import type {
+  ZiweiChart,
+  ZiweiInput,
 } from '../game/ziwei-engine'
+import { getLocalTodayYmd, validateCalendarDate } from '../game/birth-date-validation'
 import type { SavedZiweiChart } from '../game/ziwei-storage'
-import type { HumanDesignChart, HumanDesignInput } from '../game/human-design-engine'
+import type {
+  HumanDesignChart,
+  HumanDesignInput,
+  ZonedCandidate,
+} from '../game/human-design-engine'
 import { listHumanDesignCharts, saveHumanDesignChart, clearHumanDesignCharts } from '../game/human-design-storage'
-import {
-  buildCoreRhythmGuide,
-  buildOriginalCentersReading,
-  buildOriginalChannelReadings,
-  buildOriginalCrossReading,
-} from './human-design-reading'
-import {
-  searchHumanDesignKnowledge,
-  type KnowledgeCategory,
-  type KnowledgeItem,
+import type {
+  KnowledgeCategory,
+  KnowledgeItem,
 } from '../data/human-design-knowledge'
 import { TOPIC_LABELS, drawThreeCards, getDailyCard, type CardTopic, type ThreeCardSpread } from '../game/card-engine'
 import { POS_META, type ChessPos } from '../divination'
 import { calculateNumerology, NINE_GRID_META, type NumerologyResult } from '../game/numerology-engine'
 import type { MusicTrack } from '../engine/audio'
 import { APP_VERSION } from '../version'
-import { AVATAR_FORM_OPTIONS, getSavedAvatarForm, type AvatarForm } from '../game/chibi'
+import { AVATAR_FORM_OPTIONS, getSavedAvatarForm, type AvatarForm } from '../game/avatar-meta'
 import {
   LINE_OFFICIAL_URL,
   renderDisclaimerStrip,
@@ -119,10 +113,13 @@ export class TempleUi {
   private ziweiIsDemo = false
   private ziweiGenderDraft: '' | 'female' | 'male' = ''
   private ziweiSelectedPalace = '命宮'
-  private ziweiTransitDate = new Date().toISOString().slice(0, 10)
+  private ziweiTransitDate = getLocalTodayYmd()
+  private ziweiTransitError = ''
   private ziweiTransitScope: 'yearly' | 'monthly' | 'daily' = 'yearly'
   private cardSpread: ThreeCardSpread | null = null
   private cardSelectedTopic: CardTopic = 'work'
+  private cardDrawingTopic: CardTopic | null = null
+  private cardTopicChangedNotice = ''
   private cardMode: 'spread' | 'daily' = 'spread'
   private cardDrawing = false
   private cardDrawTimer = 0
@@ -135,6 +132,29 @@ export class TempleUi {
   private currentMarketVenue: MarketVenueId | null = null
   private humanDesignInput: HumanDesignInput | null = null
   private humanDesignChart: HumanDesignChart | null = null
+  private humanDesignDraft: {
+    alias: string
+    date: string
+    time: string
+    timeUnknown: boolean
+    country: string
+    city: string
+    timeZone: string
+    utcOffsetMinutes?: number
+  } = {
+    alias: '',
+    date: '1995-06-15',
+    time: '12:00',
+    timeUnknown: false,
+    country: '台灣',
+    city: '台北市',
+    timeZone: 'Asia/Taipei',
+  }
+  private humanDesignTzMode: 'auto' | 'manual' | 'unconfirmed' = 'auto'
+  private humanDesignTzConflict = ''
+  private humanDesignAmbiguousChoices: ZonedCandidate[] = []
+  private humanDesignFieldErrors: Partial<Record<'alias' | 'date' | 'time' | 'city' | 'timeZone' | 'general', string>> = {}
+  private humanDesignIsStale = false
   private humanDesignError = ''
   private humanDesignSavedCount = 0
   private humanDesignExportStatus = ''
@@ -152,6 +172,27 @@ export class TempleUi {
   private numerologyResult: NumerologyResult | null = null
   private numerologyError = ''
   private mobileMenuExpanded = false
+  private ziweiMod: typeof import('../game/ziwei-engine') | null = null
+  private hdEngineMod: typeof import('../game/human-design-engine') | null = null
+  private hdReadingMod: typeof import('./human-design-reading') | null = null
+  private hdKnowledgeMod: typeof import('../data/human-design-knowledge') | null = null
+
+  private async ensureZiweiModule(): Promise<typeof import('../game/ziwei-engine')> {
+    if (!this.ziweiMod) this.ziweiMod = await import('../game/ziwei-engine')
+    return this.ziweiMod
+  }
+
+  private async ensureHumanDesignModules(): Promise<void> {
+    if (this.hdEngineMod && this.hdReadingMod && this.hdKnowledgeMod) return
+    const [engine, reading, knowledge] = await Promise.all([
+      import('../game/human-design-engine'),
+      import('./human-design-reading'),
+      import('../data/human-design-knowledge'),
+    ])
+    this.hdEngineMod = engine
+    this.hdReadingMod = reading
+    this.hdKnowledgeMod = knowledge
+  }
 
   setMobileMenuExpanded(expanded: boolean): void {
     this.mobileMenuExpanded = expanded
@@ -197,6 +238,7 @@ export class TempleUi {
           <h1>玉皇宮</h1>
           <p class="lead">心願有寄，平安相伴。穿過宮門，走進觀世音菩薩主殿，以自己的步伐參拜祈福。</p>
           <button class="btn primary" data-act="begin">入宮祈福</button>
+          <p class="title-boot-status" data-title-boot-status hidden aria-live="polite"></p>
           <p class="title-service-entry">
             <button type="button" class="link-btn" data-act="open-services">LINE 預約解卦・隨喜支持</button>
             <span class="title-entry-sep" aria-hidden="true">｜</span>
@@ -314,19 +356,21 @@ export class TempleUi {
         const select = target as HTMLSelectElement
         const timeInput = this.root.querySelector<HTMLInputElement>('.ziwei-form input[name="time"]')
         const idx = Number(select.value)
-        const opt = ZIWEI_TIME_OPTIONS.find(o => o.index === idx)
+        const opt = this.ziweiMod?.ZIWEI_TIME_OPTIONS.find(o => o.index === idx)
         if (timeInput && opt) {
           timeInput.value = opt.defaultTime
         }
       } else if (target.matches('.ziwei-form input[name="time"]')) {
         const timeInput = target as HTMLInputElement
         const select = this.root.querySelector<HTMLSelectElement>('.ziwei-form select[name="timeIndex"]')
-        if (select && timeInput.value) {
+        if (select && timeInput.value && this.ziweiMod) {
           try {
-            const idx = timeIndexFromHourOrString(timeInput.value)
+            const idx = this.ziweiMod.timeIndexFromHourOrString(timeInput.value)
             select.value = String(idx)
           } catch { }
         }
+      } else if (target.matches('.hd-form input, .hd-form select')) {
+        this.handleHumanDesignFieldChange(target as HTMLInputElement)
       }
     })
     this.root.addEventListener('input', e => {
@@ -335,6 +379,12 @@ export class TempleUi {
         const input = target as HTMLInputElement
         this.humanDesignWikiQuery = input.value
         this.updateHumanDesignWikiList()
+      } else if (target.matches('.hd-form input[name="city"], .hd-form input[name="country"]')) {
+        const form = target.closest('form') as HTMLFormElement | null
+        if (form) {
+          this.humanDesignDraft.city = (form.elements.namedItem('city') as HTMLInputElement | null)?.value ?? ''
+          this.humanDesignDraft.country = (form.elements.namedItem('country') as HTMLInputElement | null)?.value ?? ''
+        }
       }
     })
     window.setInterval(() => {
@@ -487,6 +537,38 @@ export class TempleUi {
     if (bar?.style) bar.style.width = `${Math.round(v * 100)}%`
   }
 
+  setTitleBootState(state: 'loading' | 'ready' | 'error', detail?: string, waitingToEnter = false): void {
+    const btn = this.root.querySelector<HTMLButtonElement>('.screen.title button[data-act="begin"]')
+    const status = this.root.querySelector<HTMLElement>('[data-title-boot-status]')
+    if (btn) {
+      if (state === 'loading' && waitingToEnter) {
+        btn.disabled = true
+        btn.textContent = '正在準備 3D 殿堂…'
+      } else if (state === 'error') {
+        btn.disabled = false
+        btn.textContent = '重試載入 3D 殿堂'
+      } else {
+        btn.disabled = false
+        btn.textContent = '入宮祈福'
+      }
+    }
+    if (status) {
+      if (state === 'ready') {
+        status.hidden = true
+        status.textContent = ''
+        status.classList.remove('is-error')
+      } else if (state === 'error') {
+        status.hidden = false
+        status.textContent = `⚠️ ${detail || '3D 殿堂載入失敗'}，請點擊上方按鈕重試。`
+        status.classList.add('is-error')
+      } else {
+        status.hidden = false
+        status.textContent = detail || (waitingToEnter ? '正在準備 3D 殿堂與物理環境，完成後將自動進入…' : '正在背景準備 3D 殿堂…')
+        status.classList.remove('is-error')
+      }
+    }
+  }
+
   refreshCharacter(): void {
     const cur = this.store.data.character
     for (const b of this.root.querySelectorAll<HTMLElement>('[data-char]')) b.classList.toggle('on', b.dataset.char === cur)
@@ -559,7 +641,7 @@ export class TempleUi {
         void this.openBirthChartExperience()
         break
       case 'human-design-hall':
-        this.openHumanDesignExperience()
+        void this.openHumanDesignExperience()
         break
       case 'card-house':
         void this.openCardExperience()
@@ -613,7 +695,10 @@ export class TempleUi {
   }
 
   async openBirthChartExperience(): Promise<void> {
-    const { listZiweiCharts } = await import('../game/ziwei-storage')
+    const [{ listZiweiCharts }] = await Promise.all([
+      import('../game/ziwei-storage'),
+      this.ensureZiweiModule(),
+    ])
     this.ziweiSavedRecords = listZiweiCharts()
     this.ziweiSavedCount = this.ziweiSavedRecords.length
     if (!this.ziweiViewModeUserSet && typeof window !== 'undefined') {
@@ -646,9 +731,10 @@ export class TempleUi {
     `
   }
 
-  openHumanDesignExperience(): void {
-    this.humanDesignSavedCount = listHumanDesignCharts().length
+  async openHumanDesignExperience(): Promise<void> {
     this.setMarketDialogTitle('天心靈光市集・人類圖身心探索館')
+    await this.ensureHumanDesignModules()
+    this.humanDesignSavedCount = listHumanDesignCharts().length
     this.renderHumanDesignExperience()
   }
 
@@ -714,7 +800,10 @@ export class TempleUi {
   }
 
   async openZiweiPanel(): Promise<void> {
-    const { listZiweiCharts } = await import('../game/ziwei-storage')
+    const [{ listZiweiCharts }] = await Promise.all([
+      import('../game/ziwei-storage'),
+      this.ensureZiweiModule(),
+    ])
     this.ziweiSavedRecords = listZiweiCharts()
     this.ziweiSavedCount = this.ziweiSavedRecords.length
     this.ziweiError = ''
@@ -821,7 +910,7 @@ export class TempleUi {
       </div>` : ''
 
     const selectedPalaceObj = chart ? (chart.palaces.find(p => p.name === this.ziweiSelectedPalace) || chart.palaces[0]) : null
-    const palaceDetail = selectedPalaceObj && chart ? getPalaceDetailReading(selectedPalaceObj, chart) : null
+    const palaceDetail = selectedPalaceObj && chart && this.ziweiMod ? this.ziweiMod.getPalaceDetailReading(selectedPalaceObj, chart) : null
 
     const result = chart ? `
       <section class="ziwei-result" aria-live="polite">
@@ -833,7 +922,8 @@ export class TempleUi {
           <span class="ziwei-engine-badge">iztro ${esc(chart.engine.version)}・本機精準運算</span>
         </div>
         <div class="ziwei-adopted-bar">
-          <p><b>本次採用資料：</b>國曆 ${esc(chart.solarDate)} ｜ 時間：${adoptedTimeText} ｜ 性別：${adoptedGenderText} ｜ 出生地：${adoptedPlaceText}</p>
+          <p><b>本次採用資料：</b>出生日期（國曆）${esc(cur?.date || chart.solarDate)} ｜ 時間：${adoptedTimeText} ｜ 性別：${adoptedGenderText} ｜ 出生地：${adoptedPlaceText}</p>
+          ${chart.timeIndex === 12 ? `<p class="ziwei-late-zi-note">🌙 <b>晚子時排盤取用說明：</b>您輸入的出生日期為 ${esc(cur?.date || chart.solarDate)} 晚子時（23:00~23:59），系統依既定排盤規則取用對應日序排盤（主盤日期標示：${esc(chart.solarDate)} ／ 農曆 ${esc(chart.lunarDate)}）。</p>` : ''}
           <p class="ziwei-boundary-note">ℹ️ <b>計算說明：</b>本盤依您輸入的當地時間精準換算十二時辰與早晚子時排盤；出生地僅供紀錄保存，未做經度真太陽時校正。此盤面已整合本命十二宮與即時流運四化。</p>
         </div>
         ${chart.precisionNotice ? `<p class="ziwei-warning" role="status">⚠️ ${esc(chart.precisionNotice)}</p>` : ''}
@@ -907,11 +997,12 @@ export class TempleUi {
               <div class="ziwei-transit-controls">
                 <label class="ziwei-transit-date-label">
                   <span>📅 運勢查詢日期：</span>
-                  <input type="date" class="ziwei-transit-date-input" data-act="ziwei-transit-date" value="${esc(this.ziweiTransitDate)}" />
+                  <input type="date" class="ziwei-transit-date-input" data-act="ziwei-transit-date" min="1900-01-01" max="2100-12-31" value="${esc(this.ziweiTransitDate)}" />
                 </label>
                 <button type="button" class="btn small ziwei-today-btn" data-act="ziwei-transit-today">📅 回到今天</button>
                 <span class="ziwei-transit-lunar-badge">農曆：${esc(chart.transit.lunarDate)}</span>
               </div>
+              ${this.ziweiTransitError ? `<p class="ziwei-error" role="alert">⚠️ ${esc(this.ziweiTransitError)}</p>` : ''}
             </header>
 
             <div class="ziwei-transit-tabs" role="tablist" aria-label="歲運層級切換">
@@ -1042,7 +1133,7 @@ export class TempleUi {
 
     const curTimeIndex = cur?.timeIndex !== undefined
       ? cur.timeIndex
-      : (cur?.time ? timeIndexFromHourOrString(cur.time) : 6)
+      : (cur?.time && this.ziweiMod ? this.ziweiMod.timeIndexFromHourOrString(cur.time) : 6)
 
     return `
       <div class="ziwei-panel-inner">
@@ -1055,7 +1146,7 @@ export class TempleUi {
           <div class="ziwei-preset-container">
             <span class="ziwei-preset-title">⚡ 快速測試生辰案例（點擊直接套用排盤）：</span>
             <div class="ziwei-preset-btns">
-              ${ZIWEI_PRESETS.map(p => `
+              ${(this.ziweiMod?.ZIWEI_PRESETS ?? []).map(p => `
                 <button type="button" class="btn small ziwei-preset-btn" data-act="ziwei-preset" data-preset="${esc(p.key)}">
                   ${esc(p.label)}
                 </button>
@@ -1072,7 +1163,7 @@ export class TempleUi {
           <div class="ziwei-form-grid">
             <label>
               <span class="ziwei-field-label"><i aria-hidden="true">📅</i> 出生日期（國曆・必填）</span>
-              <input name="date" type="date" required value="${esc(dateVal)}" />
+              <input name="date" type="date" required min="1900-01-01" max="${esc(getLocalTodayYmd())}" value="${esc(dateVal)}" />
             </label>
             <label>
               <span class="ziwei-field-label"><i aria-hidden="true">☯</i> 排盤性別（必選・決定大限順逆排布）</span>
@@ -1087,7 +1178,7 @@ export class TempleUi {
             <label>
               <span class="ziwei-field-label"><i aria-hidden="true">🕒</i> 出生時辰（十二時辰與早晚子時）</span>
               <select name="timeIndex" class="ziwei-time-select">
-                ${ZIWEI_TIME_OPTIONS.map(opt => `
+                ${(this.ziweiMod?.ZIWEI_TIME_OPTIONS ?? []).map(opt => `
                   <option value="${opt.index}" ${curTimeIndex === opt.index ? 'selected' : ''}>
                     ${esc(opt.label)}
                   </option>
@@ -1145,47 +1236,51 @@ export class TempleUi {
 
   private renderHumanDesignInner(): string {
     const chart = this.humanDesignChart
-    const error = this.humanDesignError ? `<p class="ziwei-error" role="alert">${esc(this.humanDesignError)}</p>` : ''
+    const snap = this.humanDesignInput
+    const d = this.humanDesignDraft
+    const fe = this.humanDesignFieldErrors
+    const error = this.humanDesignError ? `<p class="ziwei-error" role="alert">⚠️ ${esc(this.humanDesignError)}</p>` : ''
     let result = ''
-    if (chart) {
-      const coreRhythm = buildCoreRhythmGuide(chart)
-      const centersReading = buildOriginalCentersReading(chart)
-      const channelsReading = buildOriginalChannelReadings(chart)
-      const crossReading = buildOriginalCrossReading(chart)
+    if (chart && this.hdReadingMod) {
+      const coreRhythm = this.hdReadingMod.buildCoreRhythmGuide(chart)
+      const centersReading = this.hdReadingMod.buildOriginalCentersReading(chart)
+      const channelsReading = this.hdReadingMod.buildOriginalChannelReadings(chart)
+      const crossReading = this.hdReadingMod.buildOriginalCrossReading(chart)
+      const utcFormatted = `${chart.birthInstant.slice(0, 10)} ${chart.birthInstant.slice(11, 19)} UTC`
+      const staleBanner = this.humanDesignIsStale && snap ? `
+        <div class="hd-stale-banner" role="alert">
+          <b>⚠️ 上次結果，非本次輸入</b>
+          <p>本次輸入尚未通過驗證，以下保留的是前一次成功計算的報告（已暫停匯出，避免誤認成本次結果）。</p>
+          <p class="hd-stale-echo">舊輸入：${esc(snap.date)} ${snap.timeUnknown ? '12:00（時間不確定）' : esc(snap.time || '')} ｜ ${esc(snap.country)}・${esc(snap.city)} ｜ 時區 ${esc(snap.timeZone)}（${esc(chart.utcOffsetLabel || '')}）</p>
+        </div>` : ''
 
       result = `
       <section class="ro-hd-result">
+        ${staleBanner}
         <div class="ziwei-summary">
           <b>身心能量天賦設計圖</b>
           <span>astronomy-engine ${esc(chart.engine.astronomyEngineVersion)}・本機推演</span>
         </div>
-        ${chart.precisionNotice ? `<p class="ziwei-warning">${esc(chart.precisionNotice)}</p>` : ''}
-        
-        <!-- 完整人類圖設計藍圖（直接內嵌高解析呈現） -->
-        <div class="hd-blueprint-card">
-          <div class="hd-blueprint-card-head">
-            <div class="hd-blueprint-card-title">
-              <span class="hd-blueprint-icon">📐</span>
-              <div>
-                <b>完整人類圖設計藍圖</b>
-                <small>九大能量中心・36 天賦通道・行星意識與潛意識活化對照（1920 × 3080 高解析）</small>
-              </div>
-            </div>
-            <div class="hd-blueprint-quick-actions">
-              <button type="button" class="btn primary small" data-act="hd-save">⬇ 儲存 PNG 藍圖</button>
-            </div>
-          </div>
-          <div class="hd-blueprint-viewport">
-            ${this.humanDesignBlueprintDataUrl ? `
-              <img class="hd-blueprint-img" src="${this.humanDesignBlueprintDataUrl}" alt="完整人類圖設計藍圖高解析呈現" />
-            ` : `
-              <div class="hd-blueprint-loading">正在繪製高解析設計藍圖...</div>
-            `}
-          </div>
-          <p class="hd-blueprint-hint">📱 手機端可<strong>長按上方藍圖圖片</strong>直接存入相簿，或點擊「⬇ 儲存 PNG 藍圖」匯出標準 PNG 圖檔。</p>
-        </div>
 
-        <div class="ro-hd-cards-grid">
+        <!-- 1. 採用的出生資料快照 -->
+        <div class="hd-adopted-snapshot" role="region" aria-label="本次採用的出生資料快照">
+          <div class="hd-adopted-head">
+            <b>📋 本次採用的出生資料</b>
+            <span>${snap?.timeUnknown ? '時間不確定（採暫定時刻 12:00・低精度提醒）' : '已依 IANA 時區精準換算'}</span>
+          </div>
+          <div class="hd-adopted-grid">
+            <div><small>出生日期</small><b>${esc(chart.adoptedLocalDate || snap?.date || '')}</b></div>
+            <div><small>當地時間</small><b>${esc(chart.adoptedLocalTime || (snap?.timeUnknown ? '12:00' : snap?.time) || '')}${snap?.timeUnknown ? '（暫定）' : ''}</b></div>
+            <div><small>出生城市</small><b>${esc(snap?.country || '')}・${esc(snap?.city || '')}</b></div>
+            <div><small>IANA 時區</small><b>${esc(chart.timeZone)}</b></div>
+            <div><small>當時 UTC 偏移</small><b>${esc(chart.utcOffsetLabel || '')}</b></div>
+            <div><small>換算 UTC 時間</small><b>${esc(utcFormatted)}</b></div>
+          </div>
+        </div>
+        ${chart.precisionNotice ? `<p class="ziwei-warning">${esc(chart.precisionNotice)}</p>` : ''}
+
+        <!-- 2. 核心四項（類型／策略／權威／人生角色） -->
+        <div class="ro-hd-cards-grid" role="region" aria-label="核心四項">
           <div class="ro-hd-card">
             <span class="ro-hd-label">能量類型</span>
             <b class="ro-hd-val">${esc(chart.type)}</b>
@@ -1203,6 +1298,35 @@ export class TempleUi {
             <b class="ro-hd-val">${esc(chart.profile)}</b>
           </div>
         </div>
+
+        <!-- 3. 完整人類圖設計藍圖 -->
+        <div class="hd-blueprint-card">
+          <div class="hd-blueprint-card-head">
+            <div class="hd-blueprint-card-title">
+              <span class="hd-blueprint-icon">📐</span>
+              <div>
+                <b>完整人類圖設計藍圖</b>
+                <small>九大能量中心・36 天賦通道・行星意識與潛意識活化對照（1920 × 3080 高解析）</small>
+              </div>
+            </div>
+            <div class="hd-blueprint-quick-actions">
+              <button type="button" class="btn primary small" data-act="hd-save" ${this.humanDesignIsStale ? 'disabled title="本次輸入未通過驗證，暫停匯出舊報告"' : ''}>⬇ 儲存 PNG 藍圖</button>
+            </div>
+          </div>
+          <div class="hd-blueprint-viewport">
+            ${this.humanDesignBlueprintDataUrl ? `
+              <img class="hd-blueprint-img" src="${this.humanDesignBlueprintDataUrl}" alt="完整人類圖設計藍圖高解析呈現" />
+            ` : `
+              <div class="hd-blueprint-loading">正在繪製高解析設計藍圖...</div>
+            `}
+          </div>
+          <p class="hd-blueprint-hint">📱 手機端可<strong>長按上方藍圖圖片</strong>直接存入相簿，或點擊「⬇ 儲存 PNG 藍圖」匯出標準 PNG 圖檔。</p>
+        </div>
+
+        <!-- 4. 可展開的長文與計算明細 -->
+        <details class="hd-details-accordion">
+          <summary>展開完整四層深度解讀（節奏・能量中心・通道閘門・入世十字）</summary>
+          <div class="hd-details-body">
 
         <!-- 第一層｜類型・策略・權威・人生角色（核心節奏卡） -->
         <div class="ro-hd-section ro-hd-layer-section">
@@ -1455,9 +1579,12 @@ export class TempleUi {
           </details>
         </div>
 
+        </div>
+        </details>
+
         <!-- 星體活化完整對照表 -->
         <details class="ro-planets-details">
-          <summary>查看行星活化完整對照（個性／黑 vs 設計／紅）</summary>
+          <summary>查看行星活化與計算明細（個性／黑 vs 設計／紅）</summary>
           <div class="ro-planets-grid">
             <div class="ro-planet-col">
               <h5>個性 Personality（意識／黑）</h5>
@@ -1476,31 +1603,61 @@ export class TempleUi {
 
         <p class="ziwei-reflection">💡 核心指引：遵循你的「${esc(chart.strategy)}」人生策略，並以「${esc(chart.authority)}」做重大決定，允許自己回歸自然的身體節奏，放下外在期待的制約。</p>
         <div class="row">
-          <button type="button" class="btn primary" data-act="hd-save">儲存人類圖到此裝置</button>
-          ${this.humanDesignPreviewUrl ? `<button type="button" class="btn" data-act="hd-preview-open">🖼️ 檢視／長按儲存 PNG</button>` : ''}
+          <button type="button" class="btn primary" data-act="hd-save" ${this.humanDesignIsStale ? 'disabled title="本次輸入未通過驗證，暫停匯出舊報告"' : ''}>儲存人類圖到此裝置</button>
+          ${this.humanDesignPreviewUrl && !this.humanDesignIsStale ? `<button type="button" class="btn" data-act="hd-preview-open">🖼️ 檢視／長按儲存 PNG</button>` : ''}
           <button type="button" class="btn" data-act="contact">預約深度人類圖諮詢</button>
         </div>
-        ${this.humanDesignExportStatus ? `<p class="hd-export-status" role="status" aria-live="polite">${esc(this.humanDesignExportStatus)}</p>` : ''}
+        ${this.humanDesignIsStale ? `<p class="hd-export-status" role="status">⚠️ 本次輸入未通過驗證，已暫停匯出，避免舊報告被誤認成本次結果。</p>` : (this.humanDesignExportStatus ? `<p class="hd-export-status" role="status" aria-live="polite">${esc(this.humanDesignExportStatus)}</p>` : '')}
       </section>
       `
     }
 
-    const defaultTz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Taipei'
+    const tzBadge = this.humanDesignTzMode === 'auto'
+      ? '<span class="hd-tz-badge is-auto">自動偵測</span>'
+      : this.humanDesignTzMode === 'manual'
+        ? '<span class="hd-tz-badge is-manual">手動選擇</span>'
+        : '<span class="hd-tz-badge is-unconfirmed">請確認時區</span>'
 
     return `
       <p class="ziwei-privacy">出生資料僅在此裝置由天文演算法即時推算，不上傳雲端，保護個人私隱。只有點選「儲存到此裝置」才會保留。</p>
-      <form class="hd-form">
-        <label>識別名稱（選填，最多 20 字）<input name="alias" maxlength="20" autocomplete="off" placeholder="代號、暱稱或心靈代稱" /></label>
+      <form class="hd-form" novalidate>
+        <label>識別名稱（選填，最多 20 字）<input name="alias" maxlength="20" autocomplete="off" value="${esc(d.alias)}" placeholder="代號、暱稱或心靈代稱" />${fe.alias ? `<small class="hd-field-error" role="alert">${esc(fe.alias)}</small>` : ''}</label>
         <div class="ziwei-form-grid">
-          <label>出生日期<input name="date" type="date" required value="1995-06-15" /></label>
-          <label>出生時間（當地時間）<input name="time" type="time" value="12:00" /></label>
+          <label>出生日期<input name="date" type="date" required min="1800-01-01" max="${esc(getLocalTodayYmd())}" value="${esc(d.date)}" />${fe.date ? `<small class="hd-field-error" role="alert">${esc(fe.date)}</small>` : ''}</label>
+          <label>出生時間（當地時間）<input name="time" type="time" value="${esc(d.time)}" ${d.timeUnknown ? 'disabled' : ''} />${fe.time ? `<small class="hd-field-error" role="alert">${esc(fe.time)}</small>` : ''}</label>
         </div>
-        <label class="ziwei-check"><input name="timeUnknown" type="checkbox" /> 出生時間不確定（將以中午 12:00 作技術參考並標示低精準度）</label>
+        <label class="ziwei-check"><input name="timeUnknown" type="checkbox" ${d.timeUnknown ? 'checked' : ''} /> 出生時間不確定（將以中午 12:00 作技術參考並標示低精準度）</label>
+        ${this.humanDesignAmbiguousChoices.length > 1 ? `
+          <div class="hd-dst-ambiguous" role="radiogroup" aria-label="選擇夏令時間重複時刻的 UTC 偏移量">
+            <b>⚠️ 夏令時間重複時刻：請選擇實際的 UTC 偏移量</b>
+            <div class="hd-dst-options">
+              ${this.humanDesignAmbiguousChoices.map((c, idx) => `
+                <label class="hd-dst-opt">
+                  <input type="radio" name="utcOffsetMinutes" value="${c.offsetMinutes}" ${d.utcOffsetMinutes === c.offsetMinutes ? 'checked' : ''} />
+                  <span>${esc(c.offsetLabel)}（${idx === 0 ? '較早瞬間' : '較晚瞬間'}・${esc(c.utcIso.slice(11, 16))} UTC）</span>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
         <div class="ziwei-form-grid">
-          <label>出生國家／地區<input name="country" required maxlength="40" autocomplete="country-name" value="台灣" /></label>
-          <label>出生城市<input name="city" required maxlength="40" autocomplete="address-level2" value="台北市" /></label>
+          <label>出生國家／地區<input name="country" required maxlength="40" autocomplete="country-name" value="${esc(d.country)}" /></label>
+          <label>出生城市<input name="city" required maxlength="40" autocomplete="address-level2" value="${esc(d.city)}" />${fe.city ? `<small class="hd-field-error" role="alert">${esc(fe.city)}</small>` : ''}</label>
         </div>
-        <label>IANA 時區（自動偵測）<input name="timeZone" required maxlength="60" value="${esc(defaultTz)}" /></label>
+        <label>
+          <span class="hd-tz-label-row">IANA 時區 ${tzBadge}</span>
+          <input name="timeZone" required maxlength="60" value="${esc(d.timeZone)}" placeholder="請確認時區（例如 Asia/Taipei、America/New_York、UTC）" />
+          ${fe.timeZone ? `<small class="hd-field-error" role="alert">${esc(fe.timeZone)}</small>` : ''}
+        </label>
+        ${this.humanDesignTzConflict ? `
+          <div class="hd-tz-conflict" role="alert">
+            <p>⚠️ ${esc(this.humanDesignTzConflict)}</p>
+            <div class="hd-tz-conflict-actions">
+              <button type="button" class="btn small" data-act="hd-tz-use-auto">改用新城市偵測時區</button>
+              <button type="button" class="btn small" data-act="hd-tz-keep-manual">確認維持手動選擇</button>
+            </div>
+          </div>
+        ` : ''}
         <button class="btn primary big" type="submit">產生人類圖設計藍圖</button>
       </form>
       ${error}${result}
@@ -1514,12 +1671,12 @@ export class TempleUi {
 
   protected renderHumanDesignWikiInner(): string {
     const chart = this.humanDesignChart
-    const items = searchHumanDesignKnowledge({
+    const items = this.hdKnowledgeMod ? this.hdKnowledgeMod.searchHumanDesignKnowledge({
       query: this.humanDesignWikiQuery,
       category: this.humanDesignWikiCategory,
       chart,
       onlyPersonal: this.humanDesignWikiOnlyPersonal,
-    })
+    }) : []
 
     return `
       <div class="hd-wiki-wrap">
@@ -1595,12 +1752,12 @@ export class TempleUi {
     const header = this.root.querySelector<HTMLElement>('.hd-wiki-results-header')
     if (!container) return
     const chart = this.humanDesignChart
-    const items = searchHumanDesignKnowledge({
+    const items = this.hdKnowledgeMod ? this.hdKnowledgeMod.searchHumanDesignKnowledge({
       query: this.humanDesignWikiQuery,
       category: this.humanDesignWikiCategory,
       chart,
       onlyPersonal: this.humanDesignWikiOnlyPersonal,
-    })
+    }) : []
     container.innerHTML = this.renderHumanDesignWikiCards(items)
     if (header) {
       header.innerHTML = `
@@ -1805,10 +1962,16 @@ export class TempleUi {
     }
     let focusField = ''
     try {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) {
+      const dateCheck = validateCalendarDate(input.date, {
+        minYear: 1900,
+        maxYear: 2100,
+        allowFuture: false,
+      })
+      if (!dateCheck.ok) {
         focusField = 'input[name="date"]'
-        throw new Error('請輸入出生日期（國曆）。')
+        throw new Error(dateCheck.message)
       }
+      input.date = dateCheck.date
       if (rawGender !== 'female' && rawGender !== 'male') {
         focusField = 'select[name="gender"]'
         throw new Error('請選擇排盤性別（女／男，用於決定命盤順逆排布）。')
@@ -1825,15 +1988,19 @@ export class TempleUi {
         focusField = 'input[name="city"]'
         throw new Error('請填寫出生地的國家／地區與城市。')
       }
-      const { createZiweiChart } = await import('../game/ziwei-engine')
+      const { createZiweiChart } = await this.ensureZiweiModule()
       this.ziweiInput = input
       this.ziweiChart = createZiweiChart(input, this.ziweiTransitDate)
       this.ziweiSelectedPalace = '命宮'
       this.ziweiError = ''
+      this.ziweiTransitError = ''
     } catch (error) {
       this.ziweiInput = input
       this.ziweiChart = null
-      this.ziweiError = (error as Error).message || '排盤失敗，請確認輸入資料。'
+      const rawMsg = (error as Error)?.message || ''
+      this.ziweiError = /mutagen|reading|undefined|null|invalid solar/i.test(rawMsg)
+        ? '日期不存在或超出可排盤範圍'
+        : (rawMsg || '排盤失敗，請確認輸入資料。')
       if (!focusField) focusField = 'input[name="alias"]'
     }
     if (this.currentMarketVenue === 'birth-chart-hall') {
@@ -1866,17 +2033,24 @@ export class TempleUi {
   }
 
   private handleTransitDateChange(newDate: string) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(newDate)) return
-    this.ziweiTransitDate = newDate
-    if (this.ziweiInput) {
-      this.ziweiChart = createZiweiChart(this.ziweiInput, newDate)
+    if (!this.ziweiMod) return
+    try {
+      const validTransit = this.ziweiMod.validateZiweiTransitDate(newDate)
+      this.ziweiTransitDate = validTransit
+      this.ziweiTransitError = ''
+      if (this.ziweiInput) {
+        this.ziweiChart = this.ziweiMod.createZiweiChart(this.ziweiInput, validTransit)
+      }
+    } catch (err) {
+      this.ziweiTransitError = (err as Error)?.message || '日期不存在'
     }
     if (this.currentMarketVenue === 'birth-chart-hall') this.renderBirthChartExperience()
     else this.renderZiweiPanel()
   }
 
   private handleZiweiPreset(presetKey: string) {
-    const preset = ZIWEI_PRESETS.find(p => p.key === presetKey)
+    if (!this.ziweiMod) return
+    const preset = this.ziweiMod.ZIWEI_PRESETS.find(p => p.key === presetKey)
     if (!preset) return
     this.ziweiIsDemo = false
     this.ziweiInput = {
@@ -1891,7 +2065,7 @@ export class TempleUi {
       isDemo: false,
     }
     this.ziweiGenderDraft = preset.data.gender
-    this.ziweiChart = createZiweiChart(this.ziweiInput, this.ziweiTransitDate)
+    this.ziweiChart = this.ziweiMod.createZiweiChart(this.ziweiInput, this.ziweiTransitDate)
     this.ziweiSelectedPalace = '命宮'
     this.ziweiError = ''
     if (this.currentMarketVenue === 'birth-chart-hall') this.renderBirthChartExperience()
@@ -1926,23 +2100,160 @@ export class TempleUi {
     this.toast('已清除這個瀏覽器中的紫微命盤紀錄。')
   }
 
+  private handleHumanDesignFieldChange(target: HTMLInputElement): void {
+    const form = target.closest('form') as HTMLFormElement | null
+    if (!form) return
+    const fd = new FormData(form)
+    const timeUnknown = fd.get('timeUnknown') === 'on'
+    const country = String(fd.get('country') ?? '').trim()
+    const city = String(fd.get('city') ?? '').trim()
+    const rawTimeZone = String(fd.get('timeZone') ?? '').trim()
+    const rawOffset = fd.get('utcOffsetMinutes')
+    const parsedOffset = rawOffset !== null && rawOffset !== '' ? Number(rawOffset) : undefined
+
+    this.humanDesignDraft = {
+      alias: String(fd.get('alias') ?? ''),
+      date: String(fd.get('date') ?? ''),
+      time: String(fd.get('time') ?? '') || this.humanDesignDraft.time || '12:00',
+      timeUnknown,
+      country,
+      city,
+      timeZone: rawTimeZone,
+      utcOffsetMinutes: Number.isFinite(parsedOffset) ? parsedOffset : undefined,
+    }
+
+    if (target.name === 'city' || target.name === 'country') {
+      const detected = this.hdEngineMod?.resolveCityTimeZone(country, city) ?? null
+      if (this.humanDesignTzMode === 'manual') {
+        if (detected !== this.humanDesignDraft.timeZone) {
+          this.humanDesignTzConflict = detected
+            ? `已將城市改為「${city || country}」（偵測時區 ${detected}），與您手動選擇的「${this.humanDesignDraft.timeZone || '未填'}」不同，請確認要改用新城市時區或維持手動選擇。`
+            : `已將城市改為「${city || country}」（無法自動判定時區），請確認您的手動時區「${this.humanDesignDraft.timeZone || '未填'}」是否正確。`
+        } else {
+          this.humanDesignTzConflict = ''
+        }
+      } else {
+        if (detected) {
+          this.humanDesignDraft.timeZone = detected
+          this.humanDesignTzMode = 'auto'
+        } else {
+          this.humanDesignDraft.timeZone = ''
+          this.humanDesignTzMode = 'unconfirmed'
+        }
+        this.humanDesignTzConflict = ''
+      }
+      this.humanDesignDraft.utcOffsetMinutes = undefined
+    } else if (target.name === 'timeZone') {
+      this.humanDesignTzMode = rawTimeZone ? 'manual' : 'unconfirmed'
+      this.humanDesignTzConflict = ''
+      this.humanDesignDraft.utcOffsetMinutes = undefined
+    } else if (target.name === 'date' || target.name === 'time' || target.name === 'timeUnknown') {
+      this.humanDesignDraft.utcOffsetMinutes = undefined
+    }
+
+    this.refreshAmbiguousDstChoices()
+    this.renderHumanDesignExperience()
+  }
+
+  private refreshAmbiguousDstChoices(): void {
+    const d = this.humanDesignDraft
+    const localTime = d.timeUnknown ? '12:00' : d.time
+    if (d.date && localTime && this.hdEngineMod?.isValidIanaTimeZone(d.timeZone)) {
+      try {
+        const candidates = this.hdEngineMod.getZonedCandidates(d.date, localTime, d.timeZone)
+        this.humanDesignAmbiguousChoices = candidates.length > 1 ? candidates : []
+        return
+      } catch {
+        // Ignore parse errors while typing
+      }
+    }
+    this.humanDesignAmbiguousChoices = []
+  }
+
   private async generateHumanDesign(form: HTMLFormElement): Promise<void> {
     const value = new FormData(form)
     const timeUnknown = value.get('timeUnknown') === 'on'
-    const input: HumanDesignInput = {
-      alias: String(value.get('alias') ?? '').trim() || undefined,
-      date: String(value.get('date') ?? ''),
-      time: String(value.get('time') ?? '') || undefined,
+    const country = String(value.get('country') ?? '').trim()
+    const city = String(value.get('city') ?? '').trim()
+    const timeZone = String(value.get('timeZone') ?? '').trim()
+    const rawOffset = value.get('utcOffsetMinutes')
+    const utcOffsetMinutes = rawOffset !== null && rawOffset !== '' ? Number(rawOffset) : this.humanDesignDraft.utcOffsetMinutes
+    const timeVal = String(value.get('time') ?? '').trim()
+
+    this.humanDesignDraft = {
+      alias: String(value.get('alias') ?? ''),
+      date: String(value.get('date') ?? '').trim(),
+      time: timeVal || this.humanDesignDraft.time || '12:00',
       timeUnknown,
-      country: String(value.get('country') ?? '').trim(),
-      city: String(value.get('city') ?? '').trim(),
-      timeZone: String(value.get('timeZone') ?? '').trim() || (Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Taipei'),
+      country,
+      city,
+      timeZone,
+      utcOffsetMinutes: Number.isFinite(utcOffsetMinutes) ? utcOffsetMinutes : undefined,
     }
+    this.humanDesignFieldErrors = {}
+
+    const input: HumanDesignInput = {
+      alias: this.humanDesignDraft.alias.trim() || undefined,
+      date: this.humanDesignDraft.date,
+      time: timeUnknown ? undefined : timeVal || undefined,
+      timeUnknown,
+      country,
+      city,
+      timeZone,
+      utcOffsetMinutes: this.humanDesignDraft.utcOffsetMinutes,
+    }
+
     try {
-      const { createHumanDesignChart } = await import('../game/human-design-engine')
-      this.humanDesignInput = input
-      this.humanDesignChart = createHumanDesignChart(input)
+      await this.ensureHumanDesignModules()
+      const hdEngine = this.hdEngineMod!
+      if (this.humanDesignTzConflict) {
+        this.humanDesignFieldErrors.timeZone = '城市已變更且與手動時區不一致，請先點選確認。'
+        throw new Error('城市已變更，請先確認是否維持手動時區或改用新城市偵測時區。')
+      }
+      if (!country || !city) {
+        this.humanDesignFieldErrors.city = '請填寫出生國家／地區與城市。'
+        throw new Error('請填寫出生國家／地區與城市。')
+      }
+      if (!timeZone || !hdEngine.isValidIanaTimeZone(timeZone)) {
+        this.humanDesignTzMode = 'unconfirmed'
+        this.humanDesignFieldErrors.timeZone = '請確認時區，並填入有效的 IANA 時區（例如 Asia/Taipei、America/New_York、UTC）。'
+        throw new Error('無法判定此城市的時區，請確認並選擇有效的 IANA 時區。')
+      }
+      const dateCheck = validateCalendarDate(input.date, { minYear: 1800, maxYear: 2200, allowFuture: false })
+      if (!dateCheck.ok) {
+        this.humanDesignFieldErrors.date = dateCheck.message
+        throw new Error(dateCheck.message)
+      }
+      if (!timeUnknown && !input.time) {
+        this.humanDesignFieldErrors.time = '請填寫出生時間，或勾選出生時間不確定。'
+        throw new Error('請填寫出生時間，或勾選出生時間不確定。')
+      }
+
+      const candidates = hdEngine.getZonedCandidates(input.date, timeUnknown ? '12:00' : input.time!, input.timeZone)
+      if (!candidates.length) {
+        this.humanDesignAmbiguousChoices = []
+        this.humanDesignFieldErrors.time = '此當地時間因夏令時間調整而不存在（被跳過），請確認出生時間與時區。'
+        throw new Error('此當地時間因夏令時間調整而不存在（被跳過），請確認出生時間與時區。')
+      }
+      if (candidates.length > 1) {
+        this.humanDesignAmbiguousChoices = candidates
+        const chosen = input.utcOffsetMinutes !== undefined
+          ? candidates.find(c => c.offsetMinutes === input.utcOffsetMinutes)
+          : undefined
+        if (!chosen) {
+          this.humanDesignFieldErrors.time = '夏令時間重複時刻，請先選擇其中一種 UTC 偏移量。'
+          throw new Error('此當地時間落在夏令時間重複時段，請先選擇對應的 UTC 偏移量。')
+        }
+      } else {
+        this.humanDesignAmbiguousChoices = []
+      }
+
+      const nextChart = hdEngine.createHumanDesignChart(input)
+      this.humanDesignInput = { ...input }
+      this.humanDesignChart = nextChart
+      this.humanDesignIsStale = false
       this.humanDesignError = ''
+      this.humanDesignFieldErrors = {}
       this.humanDesignExportStatus = ''
       this.humanDesignPreviewOpen = false
       const { renderHumanDesignBlueprintCanvas, buildHumanDesignFilename } = await import('../game/human-design-export')
@@ -1952,6 +2263,9 @@ export class TempleUi {
       this.humanDesignPreviewFilename = buildHumanDesignFilename()
     } catch (error) {
       this.humanDesignError = (error as Error).message || '計算失敗，請確認輸入資料。'
+      if (this.humanDesignChart) {
+        this.humanDesignIsStale = true
+      }
     }
     this.renderHumanDesignExperience()
   }
@@ -2037,10 +2351,10 @@ export class TempleUi {
       ? `<section class="card-house-meaning-box is-drawing-status" aria-live="polite" aria-busy="true">
           <div class="card-house-box-head">
             <h3>✦ 正在抽取牌卡…</h3>
-            <span class="card-house-box-tag">${TOPIC_LABELS[selectedTopic]}</span>
+            <span class="card-house-box-tag">${TOPIC_LABELS[this.cardDrawingTopic ?? selectedTopic]}</span>
           </div>
           <div class="card-house-empty-body">
-            <p class="card-house-drawing-msg">水晶球與牌卡正為「${TOPIC_LABELS[selectedTopic]}」凝聚指引，即將依序揭曉過去、現在與建議⋯</p>
+            <p class="card-house-drawing-msg">水晶球與牌卡正為「${TOPIC_LABELS[this.cardDrawingTopic ?? selectedTopic]}」凝聚指引，即將依序揭曉過去、現在與建議⋯</p>
             <div class="card-house-draw-progress" aria-hidden="true"><span></span></div>
             <span class="card-house-empty-glyph is-pulsing" aria-hidden="true">✦ ☾ ✦</span>
           </div>
@@ -2061,7 +2375,7 @@ export class TempleUi {
             <span class="card-house-box-tag">過去 ／ 現在 ／ 建議</span>
           </div>
           <div class="card-house-empty-body">
-            <p>選擇上方主題並點擊「抽取三張牌」，此處將顯示專屬的「過去／現在／建議」三張牌卡與反思提問。</p>
+            <p>${this.cardTopicChangedNotice ? esc(this.cardTopicChangedNotice) : '選擇上方主題並點擊「抽取三張牌」，此處將顯示專屬的「過去／現在／建議」三張牌卡與反思提問。'}</p>
             <span class="card-house-empty-glyph" aria-hidden="true">✦ ☾ ✦</span>
           </div>
         </section>`
@@ -2252,8 +2566,11 @@ export class TempleUi {
 
   private drawCardSpread(topic: CardTopic): void {
     if (this.cardDrawing) return
-    this.cardSelectedTopic = topic
-    const pendingSpread = drawThreeCards(topic)
+    const lockedTopic = topic
+    this.cardSelectedTopic = lockedTopic
+    this.cardDrawingTopic = lockedTopic
+    this.cardTopicChangedNotice = ''
+    const pendingSpread = drawThreeCards(lockedTopic)
     this.cancelCardDrawAnimation()
     this.cardDrawing = true
     this.renderCardExperience()
@@ -2261,6 +2578,7 @@ export class TempleUi {
     this.cardDrawTimer = window.setTimeout(() => {
       this.cardDrawTimer = 0
       this.cardDrawing = false
+      this.cardDrawingTopic = null
       if (this.currentMarketVenue !== 'card-house' || this.cardMode !== 'spread') return
       this.cardSpread = pendingSpread
       this.cardRevealFresh = true
@@ -3028,7 +3346,7 @@ export class TempleUi {
                 <label class="num-form-label" for="num-birthdate-input">
                   西元出生年月日 (YYYY-MM-DD)
                 </label>
-                <input type="date" id="num-birthdate-input" class="num-date-input" name="birthdate" value="${esc(dateVal)}" required />
+                <input type="date" id="num-birthdate-input" class="num-date-input" name="birthdate" min="1800-01-01" max="${esc(getLocalTodayYmd())}" value="${esc(dateVal)}" required />
               </div>
               ${this.numerologyError ? `<div class="num-error" role="alert">⚠️ ${esc(this.numerologyError)}</div>` : ''}
               <div class="num-cosmic-actions">
@@ -3728,8 +4046,37 @@ export class TempleUi {
     }
     else if (act === 'card-select-topic') {
       if (this.cardDrawing) return
-      this.cardSelectedTopic = (t.dataset.cardTopic as CardTopic) || 'work'
+      const nextTopic = (t.dataset.cardTopic as CardTopic) || 'work'
+      if (nextTopic !== this.cardSelectedTopic) {
+        if (this.cardSpread) {
+          this.cardSpread = null
+          this.cardTopicChangedNotice = `已切換主題為「${TOPIC_LABELS[nextTopic]}」，已清空上一輪牌組，請點擊「抽取三張牌」為新主題抽牌。`
+        } else {
+          this.cardTopicChangedNotice = ''
+        }
+        this.cardSelectedTopic = nextTopic
+      }
       this.renderCardExperience()
+    }
+    else if (act === 'hd-tz-use-auto') {
+      const detected = this.hdEngineMod?.resolveCityTimeZone(this.humanDesignDraft.country, this.humanDesignDraft.city) ?? null
+      if (detected) {
+        this.humanDesignDraft.timeZone = detected
+        this.humanDesignTzMode = 'auto'
+      } else {
+        this.humanDesignDraft.timeZone = ''
+        this.humanDesignTzMode = 'unconfirmed'
+      }
+      this.humanDesignTzConflict = ''
+      this.humanDesignDraft.utcOffsetMinutes = undefined
+      this.refreshAmbiguousDstChoices()
+      this.renderHumanDesignExperience()
+    }
+    else if (act === 'hd-tz-keep-manual') {
+      this.humanDesignTzMode = this.humanDesignDraft.timeZone ? 'manual' : 'unconfirmed'
+      this.humanDesignTzConflict = ''
+      this.refreshAmbiguousDstChoices()
+      this.renderHumanDesignExperience()
     }
     else if (act === 'card-draw-spread') this.drawCardSpread((t.dataset.cardTopic as CardTopic) || this.cardSelectedTopic || 'inner-state')
     else if (act === 'card-save-note') void this.saveCardNote()
@@ -3871,7 +4218,7 @@ export class TempleUi {
       if (palaceName) this.handleSelectPalace(palaceName)
     }
     else if (act === 'ziwei-transit-today') {
-      const today = new Date().toISOString().slice(0, 10)
+      const today = getLocalTodayYmd()
       this.handleTransitDateChange(today)
     }
     else if (act === 'ziwei-transit-scope') {
