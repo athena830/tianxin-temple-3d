@@ -59,9 +59,7 @@ async function boot(): Promise<void> {
   let interactBlockedUntil = 0
   const reopen = (id: ShrinePointId, msg: string) => ui.open(id, msg)
   const tryEnterMarket = () => {
-    if (!sceneManager || sceneManager.world === 'market') return
-    audio.unlock()
-    void sceneManager.enterMarket()
+    ui.toast('天心靈光市集目前暫不對外開放。', 2600)
   }
   const enterSelectIfReady = () => {
     if (!game) return
@@ -281,7 +279,7 @@ async function boot(): Promise<void> {
         if (result.id === 'market-portal') {
           tryEnterMarket()
         } else if (result.id === 'unicorn-portal') {
-          ui.showUnderConstruction('月光森林・獨角獸心安宮')
+          ui.toast('獨角獸聖域目前暫不對外開放。', 2600)
         } else {
           ui.open(result.id)
         }
@@ -378,7 +376,7 @@ async function boot(): Promise<void> {
       return
     }
     if (id === 'unicorn-portal') {
-      ui.showUnderConstruction('月光森林・獨角獸心安宮')
+      ui.toast('獨角獸聖域目前暫不對外開放。', 2600)
       return
     }
     ui.open(id)
@@ -409,7 +407,7 @@ async function boot(): Promise<void> {
         return
       }
       if (temple.active.id === 'unicorn-portal') {
-        ui.showUnderConstruction('月光森林・獨角獸心安宮')
+        ui.toast('獨角獸聖域目前暫不對外開放。', 2600)
         return
       }
       ui.open(temple.active.id)
@@ -495,7 +493,7 @@ async function boot(): Promise<void> {
           renderer,
           input,
           audio,
-          canEnterMarket: () => true,
+          canEnterMarket: () => false,
           createTemple: async () => {
             const next = new TempleGameCtor(renderer, input, audio)
             configureTemple(next)

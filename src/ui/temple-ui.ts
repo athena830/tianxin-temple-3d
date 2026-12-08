@@ -264,8 +264,8 @@ export class TempleUi {
           <div class="hud-buttons">
             <button class="chip" data-act="time">${initialTimeLabel}</button>
             <button class="chip music-toggle-btn${isPlaying ? '' : ' is-muted'}" data-act="music" aria-label="切換背景音樂">${initialMusicLabel}</button>
-            <button class="chip market-entry" data-act="market-enter" title="進入天心靈光市集">進入市集</button>
-            <button class="chip unicorn-entry" data-act="unicorn-enter" title="前往月光森林・獨角獸心安宮聖域">🦄 獨角獸聖域</button>
+            <button class="chip market-entry" data-act="market-enter" title="進入天心靈光市集" hidden style="display:none">進入市集</button>
+            <button class="chip unicorn-entry" data-act="unicorn-enter" title="前往月光森林・獨角獸心安宮聖域" hidden style="display:none">🦄 獨角獸聖域</button>
             <button class="chip" data-act="map">參拜指引</button>
             <button class="chip" data-open="records">祈福紀錄</button>
             <button class="chip" data-open="prayer-wall">祈願牆</button>
@@ -273,7 +273,7 @@ export class TempleUi {
             <div class="hud-menu-version">${APP_VERSION}</div>
           </div>
         </header>
-        <div class="dev-avatar-switcher" data-avatar-switcher>
+        <div class="dev-avatar-switcher" data-avatar-switcher hidden style="display:none">
           <button type="button" class="dev-avatar-toggle" data-act="avatar-switcher-toggle" aria-expanded="false" title="開發期造型即時選擇器">
             <span data-avatar-current>${initialAvatarMeta.icon} ${initialAvatarMeta.label}</span>
             <span class="dev-avatar-caret">▾</span>
@@ -291,8 +291,8 @@ export class TempleUi {
           <button data-go="offerings">虛擬供奉</button><button data-go="lamps">祈福燈區</button>
           <button data-go="bell">鳴鐘</button><button data-go="drum">鼓樓擊鼓</button>
           <button data-go="wishing-pool">蓮花許願池</button><button data-go="prayer-wall">大殿外廣場・祈願牆</button><button data-go="records">祈福紀錄</button>
-          <button data-go="market-portal">天心靈光市集（建構中）</button>
-          <button data-go="unicorn-portal">🦄 獨角獸聖域（建構中）</button>
+          <button data-go="market-portal" hidden style="display:none">天心靈光市集（建構中）</button>
+          <button data-go="unicorn-portal" hidden style="display:none">🦄 獨角獸聖域（建構中）</button>
         </nav>
         <div class="prompt" hidden><b data-prompt-title></b><span data-prompt-sub></span><kbd class="key">E</kbd><button class="btn small primary touch-only" data-act="interact" data-prompt-action>互動</button></div>
         <div class="guide" hidden><span>前往</span><b data-guide-name></b><small data-guide-dist></small><button class="guide-x" data-act="guide-cancel" aria-label="取消指引">×</button></div>
@@ -482,8 +482,8 @@ export class TempleUi {
     if (sceneTitle) sceneTitle.textContent = world === 'market' ? '靈光市集' : '玉皇宮'
     if (sceneSeal) sceneSeal.textContent = world === 'market' ? '市' : '玉'
     if (templeEntryBtn) templeEntryBtn.hidden = world !== 'market'
-    if (marketEntryBtn) marketEntryBtn.hidden = world === 'market'
-    if (unicornEntryBtn) unicornEntryBtn.hidden = world === 'market'
+    if (marketEntryBtn) marketEntryBtn.hidden = true
+    if (unicornEntryBtn) unicornEntryBtn.hidden = true
     if (mapBtn) mapBtn.hidden = world === 'market'
 
     this.collapseMobileMenu()
@@ -3923,7 +3923,7 @@ export class TempleUi {
     else if (act === 'market-enter') {
       this.collapseMobileMenu()
       this.closePanel()
-      this.actions.enterMarket()
+      this.toast('天心靈光市集目前暫不對外開放。')
     }
     else if (act === 'avatar-switcher-toggle') {
       const switcher = this.root.querySelector<HTMLElement>('[data-avatar-switcher]')
@@ -3953,7 +3953,7 @@ export class TempleUi {
     }
     else if (act === 'unicorn-enter') {
       this.collapseMobileMenu()
-      this.open('unicorn-portal')
+      this.toast('獨角獸聖域目前暫不對外開放。')
     }
     else if (act === 'open-pavilion-webgpu') {
       this.openWebGPUPavilionOverlay()
