@@ -10,9 +10,9 @@ export type LampId = 'peace' | 'wealth' | 'study'
 export type OfferingId = 'flower' | 'fruit' | 'tea'
 
 export const CHARACTERS: { id: CharacterId; name: string; title: string; color: string; avatarForm: AvatarForm }[] = [
-  { id: 'jade', name: '月華仙子（青瓷款）', title: '澄心・青瓷月華', color: '#4c8fa0', avatarForm: 'moon_fairy_celadon' },
-  { id: 'vermillion', name: '粉嫩祈願款', title: '願心・緋櫻星紗', color: '#d98fa8', avatarForm: 'pink_prayer_maiden' },
-  { id: 'moon', name: '清雅男信眾', title: '靜心・素雅金袍', color: '#4e6f8c', avatarForm: 'male_prayer_devotee' },
+  { id: 'jade', name: '素月', title: '澄心・青瓷月華', color: '#4c8fa0', avatarForm: 'moon_fairy_celadon' },
+  { id: 'vermillion', name: '雲櫻', title: '願心・緋櫻星紗', color: '#d98fa8', avatarForm: 'pink_prayer_maiden' },
+  { id: 'moon', name: '松風', title: '靜心・素雅金袍', color: '#4e6f8c', avatarForm: 'male_prayer_devotee' },
 ]
 
 export const LOTS = [

@@ -1,7 +1,7 @@
 {
   "name": "yuhuang",
   "private": true,
-  "version": "3.75.103",
+  "version": "3.75.104",
   "type": "module",
   "scripts": {
     "dev": "vite",

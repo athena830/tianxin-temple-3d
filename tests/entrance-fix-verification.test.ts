@@ -26,9 +26,8 @@ if (typeof (globalThis as any).document === 'undefined') {
   }
 }
 
-import { initPhysics, Physics } from '../src/engine/physics'
+import { initPhysics, Physics, RAPIER } from '../src/engine/physics'
 import { TempleWorld } from '../src/game/temple-world'
-import RAPIER from '@dimforge/rapier3d-compat'
 
 describe('entrance fix verification test', () => {
   beforeAll(async () => {
