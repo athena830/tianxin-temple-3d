@@ -1,4 +1,5 @@
 import { drawCrossSlots, evaluateCrossGua, type CrossGuaResult, type ChessPos } from '../divination'
+import type { AvatarForm } from './avatar-meta'
 
 export const TEMPLE_STORAGE_KEY = 'yuhuang.temple.v1'
 export const MAX_RECORDS = 100
@@ -8,10 +9,10 @@ export type CharacterId = 'jade' | 'vermillion' | 'moon'
 export type LampId = 'peace' | 'wealth' | 'study'
 export type OfferingId = 'flower' | 'fruit' | 'tea'
 
-export const CHARACTERS: { id: CharacterId; name: string; title: string; color: string }[] = [
-  { id: 'jade', name: '清蓮', title: '素心・藍髮白袍', color: '#3a6692' },
-  { id: 'vermillion', name: '朱霞', title: '丹心・朱錦金帶', color: '#b64332' },
-  { id: 'moon', name: '月白', title: '月照・天青白錦', color: '#3678b4' },
+export const CHARACTERS: { id: CharacterId; name: string; title: string; color: string; avatarForm: AvatarForm }[] = [
+  { id: 'jade', name: '月華仙子（青瓷款）', title: '澄心・青瓷月華', color: '#4c8fa0', avatarForm: 'moon_fairy_celadon' },
+  { id: 'vermillion', name: '粉嫩祈願款', title: '願心・緋櫻星紗', color: '#d98fa8', avatarForm: 'pink_prayer_maiden' },
+  { id: 'moon', name: '清雅男信眾', title: '靜心・素雅金袍', color: '#4e6f8c', avatarForm: 'male_prayer_devotee' },
 ]
 
 export const LOTS = [

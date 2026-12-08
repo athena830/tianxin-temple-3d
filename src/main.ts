@@ -4,8 +4,8 @@ import type { Assets } from './engine/assets'
 import { Input } from './engine/input'
 import { GameLoop } from './engine/loop'
 import { SAVE_KEY, SaveStore } from './engine/save'
-import { AVATAR_FORM_OPTIONS, type AvatarForm } from './game/avatar-meta'
-import { TempleStore, type LampId, type OfferingId } from './game/temple-data'
+import { AVATAR_FORM_OPTIONS, setSavedAvatarForm, type AvatarForm } from './game/avatar-meta'
+import { CHARACTERS, TempleStore, type LampId, type OfferingId } from './game/temple-data'
 import type { TempleGame } from './game/temple-game'
 import type { MarketGame } from './game/market-game'
 import type { MarketVenueId } from './game/market-world'
@@ -87,6 +87,12 @@ async function boot(): Promise<void> {
     },
     choose: id => {
       store.setCharacter(id)
+      const picked = CHARACTERS.find(c => c.id === id)
+      if (picked) {
+        setSavedAvatarForm(picked.avatarForm)
+        game?.world.chibi?.setAvatarForm(picked.avatarForm, true)
+        activeMarketGame?.world.chibi?.setAvatarForm(picked.avatarForm, true)
+      }
       game?.world.setCharacter(id)
       activeMarketGame?.setCharacter(id)
       audio.play('ui')
@@ -255,6 +261,11 @@ async function boot(): Promise<void> {
     temple.reducedMotion = save.data.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches
     temple.world.reducedSmoke = temple.reducedMotion
     temple.world.setCharacter(store.data.character)
+    const initialChar = CHARACTERS.find(c => c.id === store.data.character)
+    if (initialChar) {
+      setSavedAvatarForm(initialChar.avatarForm)
+      temple.world.chibi?.setAvatarForm(initialChar.avatarForm, false)
+    }
     for (const id of Object.keys(store.data.lamps) as LampId[]) if (store.data.lamps[id]) temple.world.perform(`lamp-${id}`)
     for (const id of Object.keys(store.data.offerings) as OfferingId[]) {
       for (let i = 1; i <= Math.min(2, store.data.offerings[id]); i += 1) temple.world.perform(`offer-${id}`, { [id]: i })

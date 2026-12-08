@@ -573,7 +573,13 @@ export class TempleUi {
     const cur = this.store.data.character
     for (const b of this.root.querySelectorAll<HTMLElement>('[data-char]')) b.classList.toggle('on', b.dataset.char === cur)
     const c = CHARACTERS.find(x => x.id === cur)!
-    this.root.querySelector<HTMLElement>('[data-who]')!.textContent = `${c.title}・${c.name}`
+    this.root.querySelector<HTMLElement>('[data-who]')!.textContent = `${c.title.split('・')[0]}・${c.name}`
+    const meta = AVATAR_FORM_OPTIONS.find(o => o.id === c.avatarForm)
+    const curEl = this.root.querySelector<HTMLElement>('[data-avatar-current]')
+    if (curEl && meta) curEl.textContent = `${meta.icon} ${meta.label}`
+    for (const optBtn of this.root.querySelectorAll<HTMLElement>('[data-act="avatar-form-select"]')) {
+      optBtn.classList.toggle('is-active', optBtn.dataset.avatarForm === c.avatarForm)
+    }
   }
 
   near(point: ShrinePoint | MarketPoint | null): void {
