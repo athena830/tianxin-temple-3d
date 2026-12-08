@@ -1,2 +1,2 @@
-/** VER 3.75.102 — 關閉主畫面開發期造型即時選擇器、進入市集與獨角獸聖域對外入口與連線。 */
-export const APP_VERSION = 'VER 3.75.102'
+/** VER 3.75.103 — 僅於手動加 ?webgpu=1 且降級失敗時顯示 WebGPU 提示，預設 WebGL2 不再彈出干擾訊息。 */
+export const APP_VERSION = 'VER 3.75.103'

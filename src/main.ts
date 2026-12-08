@@ -461,7 +461,8 @@ async function boot(): Promise<void> {
         const renderer = new Renderer(canvas, save.data.quality)
         const { isWebGPU } = await renderer.init()
         timings.rendererMs = Math.round(performance.now() - tRen0)
-        if (!isWebGPU) {
+        const webgpuRequested = new URLSearchParams(window.location.search).get('webgpu') === '1'
+        if (webgpuRequested && !isWebGPU) {
           window.setTimeout(() => {
             ui.toast('目前裝置未啟用 WebGPU，已自動切換相容模式；建議使用新版 Chrome / Edge 並開啟硬體加速以體驗完整星夜光影。', 5200)
           }, 1800)
